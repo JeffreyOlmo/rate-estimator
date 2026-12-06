@@ -1,0 +1,12 @@
+{
+  "run": "text-baseline",
+  "corpus": "documents.jsonl",
+  "inputs": {
+    "pretrainer": {"model": "EleutherAI/pythia-70m"},
+    "subject": {"model": "EleutherAI/pythia-160m"},
+    "tokenization": {"tokenizer": "EleutherAI/pythia-70m", "window": 64, "text_field": "text"}
+  },
+  "seed": 208155,
+  "updates": 192,
+  "training": {"width": 64, "histories": 4, "sampling": "priority"}
+}

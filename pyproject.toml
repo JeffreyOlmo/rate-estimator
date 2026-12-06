@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rate-estimator"
+version = "0.1.0"
+description = "Whole-sequence conditional winner-rate estimation"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.5,<3", "numpy>=1.26,<3", "safetensors>=0.4", "transformers>=4.46,<5"]
+
+[project.optional-dependencies]
+modal = ["modal>=1,<2"]
+arc = ["blobfile", "jaxtyping", "fancy-einsum", "boostedblob", "datasets>=2.17,<3"]
+
+[project.scripts]
+rate-estimator = "rate_estimator.cli:main"
+
+[tool.setuptools]
+packages = ["rate_estimator"]
