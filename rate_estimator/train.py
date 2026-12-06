@@ -8,6 +8,7 @@ from pathlib import Path
 
 import torch
 
+from .behavior import behavior_loss
 from .data import Decoder, ManifestWindows, tokenize_documents
 from .metrics import ObservedWinnerRates, PositionWinnerRates
 from .model import RateEstimator
@@ -31,9 +32,26 @@ def empirical_ce(logits, targets):
     return losses.reshape(batch, histories) / positions
 
 
+def score_behaviors(model, bank, subject, ids):
+    src, sub = bank.known_tapes(ids, subject)
+    # Align training with inference on one supplied prefix: group sampling still
+    # batches trajectories, but unrelated peers cannot leak a proposal-dependent cue.
+    logits = model.law_logits(src[0], sub[0])
+    events, lengths, r, q, p = (a[ids].to(subject.device) for a in bank.observations)
+    return behavior_loss(logits, events, r, q, p, lengths, transfer=bank.transfer)
+
+
 @torch.no_grad()
 def validate(model, bank, subject, groups, update, *, plot_root):
     model.eval()
+    if bank.behavior is not None:
+        scores = [score_behaviors(model, bank, subject, ids)[1] for ids in groups]
+        model.train()
+        return dict(
+            update=update,
+            heldout_ce=torch.cat(scores).mean().item(),
+            windows=sum(len(group) for group in groups),
+        )
     total = 0
     rates = (
         ObservedWinnerRates(model.config["output_vocab"], subject.device)
@@ -181,11 +199,22 @@ def fit(
     subject = Decoder(inputs["subject"], device)
     source_spec = inputs["pretrainer"]
     source = None if source_spec == "recorded" else Decoder(source_spec, device)
+    behavior = inputs.get("behavior")
+    if behavior is not None and "tokenization" in inputs:
+        raise ValueError("Behavior supervision requires labeled trajectory shards")
     bank = ManifestWindows(
-        data_path, source, subject, inputs.get("label_batch", 8), root, resume
+        data_path,
+        source,
+        subject,
+        inputs.get("label_batch", 8),
+        root,
+        resume,
+        behavior=behavior,
     )
     src, sub = bank.known_tapes([0], subject)
     dimensions = (src.size(-1), sub.size(-1), src.size(-2), sub.size(-2), subject.vocab)
+    if behavior is not None:
+        dimensions = (*dimensions[:-1], len(behavior["names"]) * (1 + bank.transfer))
     del src, sub
     torch.manual_seed(seed)
     rng = torch.Generator().manual_seed(seed + 1)
@@ -239,6 +268,10 @@ def fit(
         updates=updates,
         split="first 64 document hash bits mod 10; bucket 9 reserved for validation",
     )
+    if behavior is not None:
+        manifest["target"] = (
+            "Conditional completed-trajectory behavior rates at every eligible cut"
+        )
     manifest["corpus_manifest_sha256"] = signature
     means = torch.zeros(n, dtype=torch.float64)
     seen = torch.zeros(n, dtype=torch.bool)
@@ -291,6 +324,7 @@ def fit(
                 architecture=model.architecture,
                 config=model.config,
                 model=model.state_dict(),
+                behavior=behavior,
                 optimizer=opt.state_dict(),
                 update=step,
                 seed=seed,
@@ -333,21 +367,27 @@ def fit(
         chosen = torch.multinomial(proposal, 1, generator=rng).item()
         members = groups[chosen]
         ids = bank.train[members.numpy()]
-        source, sub = bank.known_tapes(ids, subject)
-        targets = bank.rates.targets(members.numpy())
-        with torch.autocast(
-            "cuda",
-            dtype=torch.bfloat16,
-            enabled=torch.device(subject.device).type == "cuda",
-        ):
-            logits, msg = model(source, sub)
-        ce = empirical_ce(logits, targets)[0]
+        if behavior is not None:
+            ce, _ = score_behaviors(model, bank, subject, ids)
+            auxiliary = ce.new_zeros(())
+        else:
+            source, sub = bank.known_tapes(ids, subject)
+            targets = bank.rates.targets(members.numpy())
+            with torch.autocast(
+                "cuda",
+                dtype=torch.bfloat16,
+                enabled=torch.device(subject.device).type == "cuda",
+            ):
+                logits, msg = model(source, sub)
+            ce = empirical_ce(logits, targets)[0]
+            auxiliary = msg.float().mean()
+            del logits, msg, source, sub
         corr = (
             float(1 / (len(groups) * proposal[chosen]))
             if sampling == "priority"
             else 1.0
         )
-        loss = (ce.mean() + cfg.message_weight * msg.float().mean()) * corr
+        loss = (ce.mean() + cfg.message_weight * auxiliary) * corr
         if not torch.isfinite(loss):
             raise FloatingPointError("Nonfinite global empirical-rate loss")
         opt.zero_grad(set_to_none=True)
@@ -364,12 +404,12 @@ def fit(
                 update=step + 1,
                 loss=float(loss.detach()),
                 training_ce=float(ce.detach().mean()) * corr,
-                message_mse=float(msg.detach().mean()) * corr,
+                message_mse=float(auxiliary.detach()) * corr,
                 group_weight=corr,
                 elapsed_seconds=previous_elapsed + round(time.monotonic() - beginning),
             )
         )
-        del logits, msg, ce, loss, source, sub
+        del ce, loss, auxiliary
     result = dict(
         status="running" if stop == "continue" else "complete",
         update=step,

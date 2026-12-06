@@ -50,3 +50,23 @@ python -m unittest discover -s tests
 ```
 
 The offline tests construct tiny causal models and a text corpus, train and resume the estimator, count supervised positions, and check the causal mask and empirical prefix targets.
+
+### Behavior rates under a different autoregression
+
+A labeled trajectory is one token stream. Its event labels describe the completed response and supervise every valid adjacent-token cut. Set `inputs.behavior` in a manifest-window experiment, for example:
+
+```json
+{"names":["goblin_mention","em_dash"],"proposal":"log_r","base":"log_q","target":"log_p"}
+```
+
+List the same ordered names in the corpus manifest's `behaviors`. Each shard supplies binary `behavior_labels[N,events]`, optional integer `lengths[N]` (including stop), and the selected floating log-probability arrays `[N,T]`. Each entry scores the actual token given its past under the named law. Include environment draws, decoding transforms and stop probabilities; use zero for deterministic supplied tokens. Padding is ignored and needs valid token IDs. Alternatively select `pretrainer` or `subject` for teacher-forced raw temperature-one probabilities under that live model, conditional on the first token. To score a stochastic first token or a mixture of environment and model steps, provide aligned logged arrays. Preparing behavior labels from decoded responses is the dataset producer's responsibility.
+
+For a training trajectory drawn under R, the base event loss receives the full likelihood ratio Q/R. At each cut, a second loss learns the change in log odds from Q to P, with the base logit detached. Its weight is (Q/R) times P/Q on the still-unobserved suffix. Thus earlier draws are represented under Q and continuations under P. Both losses include positives and negatives. Candidate-group selection gets its separate inverse-proposal correction. Support is required: R must cover Q, and Q must cover target continuations for the queried prefixes. Unknown corpus sampling probabilities cannot be recovered from pretrainer likelihood alone.
+
+At inference, pass a JSON list of the supplied token IDs (including any model-required BOS):
+
+```sh
+rate-estimator-predict runs/<run>/best.pt prefix.json
+```
+
+The result contains the base rate, learned event-specific multiplier and target rate for each event. A recorded source also needs `--recorded prefix.safetensors`. Inference reads the prefix once without sampling a continuation. The configured target law is learned during training; changing it requires another fit. Selecting identical base and target fields gives an exact multiplier of one. Behavior training uses one causal receiver per trajectory so the inference conditioning matches training; the auxiliary peer-message objective is omitted in this mode. Held-out CE in this mode uses the corresponding change-of-law weights, summed over valid cuts and divided by the fixed window cut count.

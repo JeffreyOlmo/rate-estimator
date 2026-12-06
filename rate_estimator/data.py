@@ -52,6 +52,18 @@ class Decoder:
             self.vocab = self.model.get_output_embeddings().weight.shape[0]
 
     @torch.no_grad()
+    def token_logprobs(self, x):
+        """Raw temperature-one likelihood after a supplied first token."""
+        x = x.to(self.device, torch.long)
+        if self.native:
+            tape = native_tape(self.model, x[:, :-1])
+            logits = self.model.unembed(tape[..., -1, :])
+        else:
+            logits = self.model(x[:, :-1], use_cache=False).logits
+        observed = logits.float().log_softmax(-1).gather(-1, x[:, 1:, None]).squeeze(-1)
+        return torch.nn.functional.pad(observed, (1, 0)).cpu()
+
+    @torch.no_grad()
     def read(self, x, *, winners=False):
         x = x.to(self.device, torch.long)
         if self.native:
@@ -64,11 +76,28 @@ class Decoder:
 
 
 class ManifestWindows:
-    def __init__(self, corpus, source, subject, label_batch, root, resume):
+    def __init__(
+        self, corpus, source, subject, label_batch, root, resume, behavior=None
+    ):
         self.corpus = Path(corpus)
         manifest_bytes = (self.corpus / "manifest.json").read_bytes()
         index = json.loads(manifest_bytes)
         self.source = source
+        self.behavior = behavior
+        observations = []
+        if behavior is not None:
+            names = behavior["names"]
+            if (
+                not names
+                or len(names) != len(set(names))
+                or not all(isinstance(n, str) and n for n in names)
+            ):
+                raise ValueError("Expected distinct behavior names")
+            self.transfer = behavior["target"] != behavior["base"]
+            if index.get("behaviors") != names:
+                raise ValueError(
+                    "Manifest behavior columns must match configured names and order"
+                )
         self.parts = index["parts"]
         if isinstance(self.parts, dict):
             self.parts = list(self.parts)
@@ -94,6 +123,64 @@ class ManifestWindows:
                     :2
                 ] != list(x.shape):
                     raise ValueError(f"Misaligned recorded activations in {name}")
+                if behavior is not None:
+                    events = f.get_tensor("behavior_labels")
+                    if (
+                        events.shape != (len(x), len(names))
+                        or not ((events == 0) | (events == 1)).all()
+                    ):
+                        raise ValueError("Invalid trajectory behavior labels")
+                    lengths = (
+                        f.get_tensor("lengths")
+                        if "lengths" in f.keys()
+                        else torch.full((len(x),), x.size(1))
+                    )
+                    if (
+                        lengths.is_floating_point()
+                        or ((lengths < 2) | (lengths > x.size(1))).any()
+                        or lengths.shape != (len(x),)
+                    ):
+                        raise ValueError("Invalid trajectory lengths")
+                    padding = torch.arange(x.size(1))[None, :] >= lengths[:, None]
+                    law_scores = {}
+                    for role in ("proposal", "base", "target"):
+                        key = behavior[role]
+                        if key in law_scores:
+                            continue
+                        if key in ("pretrainer", "subject"):
+                            decoder = source if key == "pretrainer" else subject
+                            if decoder is None:
+                                raise ValueError(
+                                    "Recorded activations need logged probabilities"
+                                )
+                            score = torch.cat(
+                                [
+                                    decoder.token_logprobs(b)
+                                    for b in x.split(label_batch)
+                                ]
+                            )
+                        else:
+                            score = f.get_tensor(key)
+                        if score.shape != x.shape or not score.is_floating_point():
+                            raise ValueError(
+                                "Expected floating token-aligned log probabilities"
+                            )
+                        law_scores[key] = score.masked_fill(padding, 0)
+                    observations.append(
+                        (
+                            events,
+                            lengths,
+                            *(
+                                law_scores[behavior[r]]
+                                for r in ("proposal", "base", "target")
+                            ),
+                        )
+                    )
+            if behavior is not None:
+                tokens.append(x)
+                hashes.append(h)
+                offsets.append(offsets[-1] + len(x))
+                continue
             cache = root / "native-winners" / f"{j}.pt"
             if resume and cache.is_file():
                 y = torch.load(cache, weights_only=True, map_location="cpu")
@@ -115,14 +202,20 @@ class ManifestWindows:
             hashes.append(h)
             offsets.append(offsets[-1] + len(x))
         self.offsets = np.array(offsets)
-        self.tokens, self.winners = torch.cat(tokens), torch.cat(winners)
+        self.tokens = torch.cat(tokens)
         digest = torch.cat(hashes).numpy()
         keys = np.ascontiguousarray(digest[:, :8]).view(">u8").ravel()
         self.train = np.flatnonzero(keys % 10 != 9)
         self.validation = np.flatnonzero(keys % 10 == 9)
-        self.rates = GlobalPrefixRates(
-            self.tokens[self.train], self.winners[self.train]
-        )
+        if behavior is None:
+            self.winners = torch.cat(winners)
+            self.rates = GlobalPrefixRates(
+                self.tokens[self.train], self.winners[self.train]
+            )
+        else:
+            self.observations = tuple(
+                torch.cat(column) for column in zip(*observations)
+            )
 
     @torch.no_grad()
     def known_tapes(self, ids, subject):
