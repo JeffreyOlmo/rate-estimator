@@ -1,29 +1,22 @@
-"""Run the same JSON experiment on a GPU with persistent corpus and checkpoints."""
+"""Optional GPU launcher for the same config and trainer as the local CLI."""
 
 import json
 from pathlib import Path
-
 import modal
 
 app = modal.App("rate-estimator")
-volume = modal.Volume.from_name("jeff-arc-lm-estimator", create_if_missing=False)
+volume = modal.Volume.from_name("rate-estimator-runs", create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .apt_install("git")
     .pip_install(
-        "torch==2.8.0",
-        "numpy==2.2.6",
-        "transformers==4.46.3",
-        "safetensors",
-        "datasets==2.21.0",
-        "blobfile",
-        "jaxtyping",
-        "fancy-einsum",
-        "boostedblob",
+        "torch==2.11.0",
+        "transformers==5.13.1",
+        "numpy",
+        "pyarrow",
+        "flash-linear-attention==0.6.1",
+        "kernels==0.19.1",
     )
-    .run_commands(
-        "pip install --no-deps git+https://github.com/alignment-research-center/low-probability-estimation.git@acad4a70523032eeb85439b5a22e921eaab1cceb"
-    )
+    .env({"HF_HOME": "/results/huggingface"})
     .add_local_python_source("rate_estimator")
 )
 
@@ -36,15 +29,17 @@ image = (
     timeout=86400,
     volumes={"/results": volume},
 )
-def train(settings, resume):
-    from rate_estimator.cli import run
+def train(settings, resume, replay):
+    from rate_estimator.train import run
 
     volume.reload()
-    result = run(settings, "/results/rate-estimator", resume, volume.commit)
-    volume.commit()
-    return result
+    return str(
+        run(settings, "/results/runs", resume, replay=replay, commit=volume.commit)
+    )
 
 
 @app.local_entrypoint()
-def main(config: str, resume: bool = False):
-    print(train.remote(json.loads(Path(config).read_text()), resume))
+def main(
+    config: str = "configs/default.json", resume: bool = False, replay: str = "fused"
+):
+    print(train.remote(json.loads(Path(config).read_text()), resume, replay))

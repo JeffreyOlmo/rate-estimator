@@ -1,72 +1,43 @@
 # Rate estimator
 
-Estimate the distribution of a frozen subject model’s next greedy winner under a corpus distribution. The supplied experiment trains a width-256 estimator on Pile windows with recorded GELU-2L pretrainer activations and an ARC GELU-1L subject.
+Train a small transformer to predict which token a frozen Qwen3.5 model will choose greedily after consuming one more input token. The estimator produces a normalized distribution over Qwen’s vocabulary. The same pretrained weights can score a contiguous phrase anywhere in a response using the prompt-attending readout below.
 
-### What one training example means
-
-An example is a whole window. At cut `t`, the estimator sees native activations through input token `t`. The label is the subject’s greedy winner **after the next real input token**. Every window of length `T` therefore supplies `T − 1` supervised predictions. When several training windows share an exact prefix, their winner counts define the empirical target. The document-hash split happens before counting.
-
-Histories train in groups. Each estimator layer can attend to native activations available by its serial depth and to peer histories at the same or earlier time. The objective combines all-cut cross-entropy with an auxiliary loss for predicting the state after peer communication. Importance sampling favors groups with high recent cross-entropy. The inverse draw-probability correction preserves the uniform candidate-group objective. The corpus supplies the frequencies; the pretrainer supplies activations.
-
-### Run locally
-
-Use Python 3.10 or newer. From this checkout:
+## Train
 
 ```sh
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .
-rate-estimator configs/text.json
+python -m pip install -e .
+rate-estimator-pretraining configs/default.json
+rate-estimator-pretraining configs/default.json --resume
 ```
 
-For the text example, supply `documents.jsonl` with one JSON object per line, e.g. `{"text":"…"}`. Use enough distinct documents for at least one group in each split. The tokenizer creates full nonoverlapping windows inside each document and drops incomplete tails. Set the model IDs and optional revisions in the config. The tokenizer and both models must agree on token IDs. Relative corpus and model paths resolve from the working directory.
+The [example](configs/default.json) reproduces the width-512, two-layer design with four attention heads and eight responses per update. It uses a pinned Qwen3.5-0.8B and 20 PosteriorBench prompts, with 5,000 training and 256 validation responses per prompt. The loader excludes released reference rows before forming the split. Weights, optimizer state, validation metrics and split row IDs go under `runs/<run>/`. Resume checks the trace contents and run settings. Increase `updates` to extend a run.
 
-For recorded activations, point `corpus` at a directory with a manifest containing a common `window` length and an ordered list of shard filenames in `parts`. Each safetensors shard holds integer `tokens[N,T]`, uint8 `document_sha256[N,32]`, and, for a recorded pretrainer, `activations[N,T,layer,feature]`. The hash must identify the original document across all its windows. Use immutable inputs and pinned model revisions for reproducible runs.
+At each response cut, collect the next input tokens observed after that exact prefix. For each distinct token, run Qwen on the prefix plus that token and record its greedy winner. Weight each winner by how often the input token occurred at the cut. A child seen three times contributes three votes. This histogram is the target for two cross-entropies:
 
-### Run the Pile experiment on Modal
+- **CE_without** uses Qwen’s prefix-conditioned next-input softmax. Each estimator layer attends to its own causal states on the fixed prompt.
+- **CE_with** also reads Qwen activations at the observed positions and on candidate child branches. Its attention over estimator history is causal within each response. Candidate branches enter at their own cut.
+
+Both paths use the same vocabulary head. Sum their cross-entropies, average over cuts within a response, and give each prompt equal total weight. Backpropagation through the prompt states updates the estimator. Qwen stays frozen.
+
+To use your own traces, set `traces` to `{"format":"jsonl","source":"rows.jsonl"}`. Supply Qwen token IDs, including the prompt’s normal chat formatting. Each prompt needs disjoint training and validation row IDs.
+
+```jsonl
+{"prompt_id":"p1","row":0,"split":"train","prompt_token_ids":[12,34],"token_ids":[56,78]}
+{"prompt_id":"p1","row":1,"split":"validation","prompt_token_ids":[12,34],"token_ids":[56,90]}
+```
+
+For a B200 on Modal, install `.[modal]` and run `modal run --detach run_modal.py --config configs/default.json`. The launcher stores checkpoints on the `rate-estimator-runs` volume under `runs/<run>/`. Local training defaults to native replay. On a supported CUDA system, install `.[fused]` to use `--replay fused` or `--replay fused_cached`.
+
+## Predict
+
+Supply the fixed chat-formatted prompt as a JSON array of token IDs. To score a contiguous phrase appearing **at least once anywhere in the emitted response**, pass its token IDs in order. A singleton uses the same command.
 
 ```sh
-pip install -e '.[modal]'
-modal run --detach run_modal.py --config configs/pile-width256.json
+rate-estimator-predict runs/posteriorbench-greedy/latest.pt prompt.json --query-sequence 123 456 789
 ```
 
-The launcher mounts the existing research volume at `/results`. The example config names the recorded corpus and directory containing the native `subject.pt`. Model weights, corpora, and training outputs are external to this repository. For another workspace, change the volume binding to one holding those inputs. For local native-GELU runs, also install the optional ARC dependencies and its pinned transformer implementation:
+For `a b c`, encode the prompt, then consume each phrase token causally. Both Qwen and the estimator can attend to the entire prompt. The first query token has identity rotary encoding. Later tokens have offsets 1 and 2 relative to it. Attention from phrase queries into prompt keys uses content scores without a cross-boundary rotary offset. The result is the entry for `c` in the vocabulary softmax **after consuming `c`**. The command reports this as `score` with protocol `prompt_attention_phrase_local_zero_v2`. Phrase-occurrence calibration is empirical because pretraining supervises the one-step greedy event.
 
-```sh
-pip install -e '.[arc]'
-pip install --no-deps git+https://github.com/alignment-research-center/low-probability-estimation.git@acad4a70523032eeb85439b5a22e921eaab1cceb
-```
+To read the trained **one-step** probability for output token 42, use `--query-token 42`. Omit the query option to return that distribution over the whole vocabulary. If the input file also contains an observed response prefix, add `--prompt-length N` for the one-step readout, where `N` counts the fixed prompt tokens.
 
-### Checkpoints and evaluation
-
-Local outputs go to `runs/<run>/` (`--output` overrides the parent). Modal uses `/results/rate-estimator/<run>/`. Use `--resume` with the same configuration to continue from `latest.pt`, including the optimizer and group sampler. Increase `updates` to extend a fixed-budget run. Zero selects the held-out CE plateau rule. Each run saves a manifest, training and validation histories, pooled and position-level calibration, and the lowest held-out CE checkpoint as `best.pt`.
-
-Held-out CE scores each observed winner occurrence. Pooled within-2× accuracy counts each eligible token type once, with minimum observed counts of one, five, or ten. A single observed winner gives a noisy reference for a rare token.
-
-### Verify
-
-```sh
-python -m unittest discover -s tests
-```
-
-The offline tests construct tiny causal models and a text corpus, train and resume the estimator, count supervised positions, and check the causal mask and empirical prefix targets.
-
-### Behavior rates under a different autoregression
-
-A labeled trajectory is one token stream. Its event labels describe the completed response and supervise every valid adjacent-token cut. Set `inputs.behavior` in a manifest-window experiment, for example:
-
-```json
-{"names":["goblin_mention","em_dash"],"proposal":"log_r","base":"log_q","target":"log_p"}
-```
-
-List the same ordered names in the corpus manifest's `behaviors`. Each shard supplies binary `behavior_labels[N,events]`, optional integer `lengths[N]` (including stop), and the selected floating log-probability arrays `[N,T]`. Each entry scores the actual token given its past under the named law. Include environment draws, decoding transforms and stop probabilities; use zero for deterministic supplied tokens. Padding is ignored and needs valid token IDs. Alternatively select `pretrainer` or `subject` for teacher-forced raw temperature-one probabilities under that live model, conditional on the first token. To score a stochastic first token or a mixture of environment and model steps, provide aligned logged arrays. Preparing behavior labels from decoded responses is the dataset producer's responsibility.
-
-For a training trajectory drawn under R, the base event loss receives the full likelihood ratio Q/R. At each cut, a second loss learns the change in log odds from Q to P, with the base logit detached. Its weight is (Q/R) times P/Q on the still-unobserved suffix. Thus earlier draws are represented under Q and continuations under P. Both losses include positives and negatives. Candidate-group selection gets its separate inverse-proposal correction. Support is required: R must cover Q, and Q must cover target continuations for the queried prefixes. Unknown corpus sampling probabilities cannot be recovered from pretrainer likelihood alone.
-
-At inference, pass a JSON list of the supplied token IDs (including any model-required BOS):
-
-```sh
-rate-estimator-predict runs/<run>/best.pt prefix.json
-```
-
-The result contains the base rate, learned event-specific multiplier and target rate for each event. A recorded source also needs `--recorded prefix.safetensors`. Inference reads the prefix once without sampling a continuation. The configured target law is learned during training; changing it requires another fit. Selecting identical base and target fields gives an exact multiplier of one. Behavior training uses one causal receiver per trajectory so the inference conditioning matches training; the auxiliary peer-message objective is omitted in this mode. Held-out CE in this mode uses the corresponding change-of-law weights, summed over valid cuts and divided by the fixed window cut count.
+The [tests](tests) exercise greedy label construction, checkpoint resume, causal prompt and phrase attention, and the prediction command with a tiny local Qwen model. Run them with `python -m pip install -e '.[test]'` and `python -m pytest -q`.

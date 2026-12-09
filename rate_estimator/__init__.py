@@ -1,1 +1,1 @@
-"""Whole-sequence conditional winner-rate estimation."""
+"""Prompt-conditioned rate estimation from frozen subject traces."""

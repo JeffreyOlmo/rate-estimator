@@ -1,191 +1,264 @@
-"""Causal, depth-aligned attention over groups of observed histories."""
+"""Shared vocabulary head with prompt-conditioned and branch-assisted attention."""
 
 import torch
 from torch import nn
-from torch.nn import functional as F
 
 
-class SerialLayer(nn.Module):
-    def __init__(self, width, heads):
+class BranchStage(nn.Module):
+    def __init__(
+        self, native_width, width, heads, branch_attention_prior, read_depth=None
+    ):
         super().__init__()
-        self.native_norm = nn.LayerNorm(width)
-        self.native = nn.MultiheadAttention(width, heads, batch_first=True)
-        self.peer_norm = nn.LayerNorm(width)
-        self.peer = nn.MultiheadAttention(width, heads, batch_first=True)
-        self.predict_post = nn.Sequential(
+        self.branch_attention_prior = branch_attention_prior
+        self.native = nn.Linear(native_width, width)
+        self.norm = nn.LayerNorm(width)
+        self.history = nn.MultiheadAttention(width, heads, batch_first=True)
+        self.branch = nn.MultiheadAttention(
+            width, heads, kdim=native_width, vdim=native_width, batch_first=True
+        )
+        self.predict = nn.Sequential(
             nn.LayerNorm(width),
-            nn.Linear(width, 2 * width),
+            nn.Linear(width, width * 2),
             nn.GELU(),
-            nn.Linear(2 * width, width),
+            nn.Linear(width * 2, width),
         )
         self.ff = nn.Sequential(
             nn.LayerNorm(width),
-            nn.Linear(width, 4 * width),
+            nn.Linear(width, width * 4),
             nn.GELU(),
-            nn.Linear(4 * width, width),
+            nn.Linear(width * 4, width),
         )
 
+        self.read_depth = read_depth
+        if read_depth is not None:
+            self.prefix_layer_bias = nn.Parameter(torch.zeros(heads, read_depth))
+            self.branch_layer_bias = nn.Parameter(torch.zeros(heads, read_depth))
 
-def time_attention(attention, queries, memory, positions_per_chunk=64):
-    """Time-major attention over all keys at or before a query's observed position.
+    def observed_read(self, state, actual, layer):
+        if self.read_depth is None:
+            return self.native(actual.select(-2, layer))
+        if actual.size(-2) != self.read_depth:
+            raise ValueError("Native depth differs from the configured layer read")
+        # Each position queries only its own frozen subject tape, once per head.
+        heads = self.history.num_heads
+        values = self.native(actual).unflatten(-1, (heads, -1))
+        keys = nn.functional.layer_norm(values, (values.size(-1),))
+        query = self.norm(state).unflatten(-1, (heads, -1)).unsqueeze(-3)
+        scores = (query * keys).sum(-1) / keys.size(-1) ** 0.5
+        weights = (scores + self.prefix_layer_bias.T).softmax(-2).to(values.dtype)
+        return (weights.unsqueeze(-1) * values).sum(-3).flatten(-2)
 
-    Inputs are [batch, time, streams, width]; memory streams may include native
-    layers or a (history, estimator layer) pair. Project memory once per layer.
-    """
-    batch, time, queries_per_time, width = queries.shape
-    if memory.shape[:2] != (batch, time) or memory.shape[-1] != width:
-        raise ValueError("Memory and query time axes must agree")
-    keys_per_time, heads = memory.size(2), attention.num_heads
+    def branch_memory(self, activations, mass, layer, dtype):
+        if self.read_depth is None:
+            bias = None
+            if self.branch_attention_prior == "law_mass":
+                bias = mass.log().to(dtype).unsqueeze(-2)
+                bias = bias.repeat_interleave(self.branch.num_heads, dim=-2)
+                bias = bias.reshape(-1, 1, mass.size(-1))
+            return activations.select(-2, layer), bias
+        if activations.size(-2) != self.read_depth:
+            raise ValueError("Branch depth differs from the configured layer read")
+        # Joint attention over (sampled child, native layer). Every child has
+        # the same set of layers, so its base mass enters the scores just once.
+        tokens = activations.flatten(-3, -2)
+        bias = self.branch_layer_bias.unsqueeze(1).expand(
+            *mass.shape[:-1], -1, mass.size(-1), -1
+        )
+        if self.branch_attention_prior == "law_mass":
+            bias = bias + mass.log().to(bias.dtype).unsqueeze(-2).unsqueeze(-1)
+        return tokens, bias.to(dtype).reshape(-1, 1, tokens.size(-2))
 
-    def project(x, weight, bias):
-        x = F.linear(x.flatten(1, 2), weight, bias)
-        return x.reshape(batch, -1, heads, width // heads).transpose(1, 2)
+    def history_read(self, state, observed, future):
+        memory = state + observed
+        context, _ = self.history(
+            self.norm(memory), memory, memory, attn_mask=future, need_weights=False
+        )
+        return context
 
-    wq, wk, wv = attention.in_proj_weight.chunk(3)
-    bq, bk, bv = attention.in_proj_bias.chunk(3)
-    q = project(queries, wq, bq)
-    k, v = project(memory, wk, bk), project(memory, wv, bv)
-    result = []
-    position = torch.arange(time, device=q.device)
-    for start in range(0, time, positions_per_chunk):
-        end = min(time, start + positions_per_chunk)
-        qpos = position[start:end].repeat_interleave(queries_per_time)
-        kpos = position[:end].repeat_interleave(keys_per_time)
-        result.append(
-            F.scaled_dot_product_attention(
-                q[:, :, start * queries_per_time : end * queries_per_time],
-                k[:, :, : end * keys_per_time],
-                v[:, :, : end * keys_per_time],
-                attn_mask=qpos[:, None] >= kpos[None, :],
+    def free_context(self, state, observed, future):
+        return observed + self.history_read(state, observed, future)
+
+    def branch_message(self, before, rows, layer):
+        from .teacher import BranchRuns, DenseBranchStates
+
+        if isinstance(rows, BranchRuns):
+            offset = rows.first_cut
+            messages = [torch.zeros_like(before[:offset])]
+            for run in rows.runs:
+                section = before[offset : offset + len(run)]
+                if run.mass.size(-1):
+                    messages.append(self.branch_message(section, run, layer))
+                else:
+                    messages.append(torch.zeros_like(section))
+                offset += len(run)
+            return torch.cat(messages)
+        if isinstance(rows, DenseBranchStates):
+            tape, bias = self.branch_memory(
+                rows.activations, rows.mass, layer, before.dtype
             )
-        )
-    joined = torch.cat(result, 2).transpose(1, 2).reshape_as(queries)
-    return attention.out_proj(joined)
+            message, _ = self.branch(
+                self.norm(before[rows.first_cut :])[:, None],
+                tape,
+                tape,
+                attn_mask=bias,
+                need_weights=False,
+            )
+            return torch.cat(
+                (torch.zeros_like(before[: rows.first_cut]), message[:, 0])
+            )
+        messages = []
+        for i, row in enumerate(rows):
+            if not len(row.mass):
+                messages.append(torch.zeros_like(before[i : i + 1]))
+                continue
+            tape, bias = self.branch_memory(
+                row.activations, row.mass, layer, before.dtype
+            )
+            message, _ = self.branch(
+                self.norm(before[i : i + 1]),
+                tape,
+                tape,
+                attn_mask=bias,
+                need_weights=False,
+            )
+            messages.append(message)
+        return torch.cat(messages)
+
+    def finish(self, x):
+        return x + self.ff(x)
 
 
 class RateEstimator(nn.Module):
-    """Read both native traces up to the current cut and predict the next winner."""
-
-    architecture = "rate-estimator-serial-communicating-histories-v1"
-    legacy_architectures = ("prism-serial-communicating-histories-v1",)
-
     def __init__(
         self,
-        source_width,
-        subject_width,
-        source_depth,
-        subject_depth,
-        output_vocab,
-        *,
-        width=64,
-        heads=4,
+        vocab,
+        native_width,
+        stages,
+        width,
+        heads,
+        read_depth,
+        branch_attention_prior="law_mass",
     ):
         super().__init__()
+        if branch_attention_prior not in ("law_mass", "uniform"):
+            raise ValueError(
+                f"Unknown branch attention prior: {branch_attention_prior}"
+            )
         self.config = dict(
+            vocab=vocab,
+            native_width=native_width,
+            stages=stages,
             width=width,
             heads=heads,
-            horizon=1,
-            source_width=source_width,
-            source_depth=source_depth,
-            subject_depth=subject_depth,
-            subject_width=subject_width,
-            output_vocab=output_vocab,
+            branch_attention_prior=branch_attention_prior,
+            all_future=False,
+            cross_history=False,
         )
-        if min(source_depth, subject_depth) < 1:
-            raise ValueError("Both interpreters must have at least one native cut")
-        self.seed = nn.Parameter(torch.zeros(width))
-        self.native_project = nn.ModuleList(
-            [
-                nn.Linear(size, width)
-                for size in [source_width] * source_depth
-                + [subject_width] * subject_depth
-            ]
+        self.native_depth = read_depth
+        self.config.update(
+            read_depth=read_depth, deployed_input="prompt_prefix_softmax"
         )
-        self.layers = nn.ModuleList(
-            SerialLayer(width, heads) for _ in self.native_project
+        self.subject_distribution = nn.Linear(vocab, width, bias=False)
+        self.input_distribution = nn.Linear(vocab, width, bias=False)
+        self.stages = nn.ModuleList(
+            BranchStage(native_width, width, heads, branch_attention_prior, read_depth)
+            for _ in range(stages)
         )
         self.output_norm = nn.LayerNorm(width)
-        self.rate_head = nn.Linear(width, self.config["output_vocab"])
-        nn.init.normal_(self.rate_head.weight, std=0.01)
-        nn.init.zeros_(self.rate_head.bias)
+        self.rate_head = nn.Linear(width, vocab)
 
-    @classmethod
-    def from_checkpoint(cls, snapshot, device="cpu"):
+    def forward(
+        self, actual, softmax, branches=None, *, prompt_lengths, segment_lengths=None
+    ):
+        """Packed traces have independent causal histories. A cut includes its current token."""
+        cuts = len(softmax)
+        lengths = segment_lengths or [cuts]
         if (
-            snapshot["architecture"]
-            not in (cls.architecture, *getattr(cls, "legacy_architectures", ()))
-            or snapshot["config"]["horizon"] != 1
+            sum(lengths) != cuts
+            or len(lengths) != len(prompt_lengths)
+            or any(not 1 <= p <= n for p, n in zip(prompt_lengths, lengths))
         ):
-            raise ValueError("Expected a serial one-token estimator checkpoint")
-        cfg = dict(snapshot["config"])
-        cfg.pop("horizon")
-        # The first pilot recorded the subject width only in the native projection.
-        cfg.setdefault(
-            "subject_width",
-            snapshot["model"][f"native_project.{cfg['source_depth']}.weight"].shape[1],
-        )
-        model = cls(**cfg).to(device)
-        model.load_state_dict(snapshot["model"])
-        return model.eval()
-
-    def readout(self, state):
-        return {"logits": self.rate_head(self.output_norm(state))}
-
-    def encode(self, source, subject, *, return_layers=False):
-        """Native tapes both end at the last revealed token, never the token being integrated out."""
-        if (
-            source.ndim != 5
-            or subject.ndim != 5
-            or source.shape[:3] != subject.shape[:3]
+            raise ValueError("Supply a nonempty fixed prompt in every packed segment")
+        if actual.shape[:2] != (cuts, self.native_depth) or (
+            branches is not None and len(branches) != cuts
         ):
             raise ValueError(
-                "Expected aligned [group, history, time, cut, feature] tapes"
+                "Expected aligned subject activations and branches for each cut"
             )
+        law = self.input_distribution(softmax.float())
+        state = self.subject_distribution(softmax.float()) + law
+        teacher = state
+        future = torch.ones((cuts, cuts), device=state.device, dtype=torch.bool).triu(1)
+        if len(lengths) > 1:
+            lens = torch.as_tensor(lengths, device=state.device)
+            segment = torch.arange(len(lens), device=state.device).repeat_interleave(
+                lens, output_size=cuts
+            )
+            future |= segment[:, None] != segment[None, :]
+        indices, offset = [], 0
+        for n, length in zip(prompt_lengths, lengths, strict=True):
+            indices.extend(range(offset, offset + n))
+            offset += length
+        prompt_idx = torch.tensor(indices, device=state.device)
+        prompt_mask = future.index_select(1, prompt_idx)
+        deployed = law
+        if branches is None:
+            state = state.index_select(0, prompt_idx)
+            actual = actual.index_select(0, prompt_idx)
+            future = prompt_mask.index_select(0, prompt_idx)
+        for layer, block in enumerate(self.stages):
+            observed = block.observed_read(state, actual, layer)
+            memory = state + observed
+            if branches is not None:
+                memory = memory.index_select(0, prompt_idx)
+            read = block.history(
+                block.norm(deployed),
+                memory,
+                memory,
+                attn_mask=prompt_mask,
+                need_weights=False,
+            )[0]
+            before = deployed + read
+            deployed = block.finish(before + block.predict(before))
+            context = observed + block.history_read(state, observed, future)
+            before = state + context
+            state = block.finish(before + block.predict(before))
+            if branches is not None:
+                before = teacher + context
+                teacher = block.finish(
+                    before + block.branch_message(before, branches, layer)
+                )
+        logits = self.rate_head(self.output_norm(deployed))
+        if branches is None:
+            return logits
+        return logits, self.rate_head(self.output_norm(teacher))
+
+    @classmethod
+    def from_checkpoint(cls, checkpoint, device="cpu"):
+        cfg = checkpoint["config"]
         if (
-            source.size(3) != self.config["source_depth"]
-            or subject.size(3) != self.config["subject_depth"]
+            cfg.get("deployed_input") != "prompt_prefix_softmax"
+            or cfg.get("all_future")
+            or cfg.get("cross_history")
+            or checkpoint.get("objective") is not None
+            or checkpoint.get("sequence_head") is not None
         ):
-            raise ValueError("Incompatible native tape depths")
-        batch, histories, time = source.shape[:3]
-        width = self.config["width"]
-        state = self.seed.expand(batch, histories, time, width)
-        keys, earlier, losses = [], [], []
-        for depth, layer in enumerate(self.layers):
-            if depth < source.size(3):
-                raw = source[..., depth, :]
-            else:
-                raw = subject[..., depth - source.size(3), :]
-            keys.append(self.native_project[depth](raw).flatten(0, 1))
-            native = time_attention(
-                layer.native,
-                layer.native_norm(state).reshape(-1, time, 1, width),
-                torch.stack(keys, dim=2),
+            raise ValueError(
+                "Expected a prompt-attending one-step pretraining checkpoint"
             )
-            state = state + native.reshape_as(state)
-            # All current-layer messages read the same pre-message state. Earlier
-            # layers have already completed their own causal message updates.
-            current = state.transpose(1, 2)
-            peer_keys = layer.peer_norm(torch.cat([*earlier, current], 2))
-            message = time_attention(
-                layer.peer, layer.peer_norm(current), peer_keys
-            ).transpose(1, 2)
-            losses.append(
-                (layer.predict_post(state) - (state + message).detach())
-                .square()
-                .mean((1, 2, 3))
-            )
-            state = state + message
-            state = state + layer.ff(state)
-            earlier.append(state.transpose(1, 2))
-        if return_layers:
-            return [layer.transpose(1, 2) for layer in earlier]
-        return state, torch.stack(losses).mean(0)
-
-    def forward(self, source, subject):
-        state, message_loss = self.encode(source, subject)
-        return self.readout(state)["logits"], message_loss
-
-    def law_logits(self, source, subject):
-        """Single-history inference uses exactly the communicating receiver trained in a group."""
-        logits, _ = self(source[:, None], subject[:, None])
-        return logits[:, 0]
+        model = cls(
+            **{
+                k: cfg[k]
+                for k in (
+                    "vocab",
+                    "native_width",
+                    "stages",
+                    "width",
+                    "heads",
+                    "read_depth",
+                    "branch_attention_prior",
+                )
+            }
+        )
+        model.load_state_dict(checkpoint["weights"])
+        return model.to(device).eval()
