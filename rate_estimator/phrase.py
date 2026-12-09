@@ -1,8 +1,4 @@
-"""Default Qwen phrase inference with the frozen pretrained vocabulary head.
-
-The first phrase token has rotary offset zero. Prompt and phrase interact in
-both Qwen and estimator attention. Cross-boundary rotary phase is suppressed. See the inference section of the README.
-"""
+"""Historical position-free phrase readout and shared prompt-encoding primitives."""
 
 from contextlib import ExitStack
 from functools import partial
@@ -90,6 +86,19 @@ def _phrase_native_inputs(reader, prompt, phrase):
     return tape[:, n:], law
 
 
+def _prompt_memory(model, tape, law):
+    n = len(law)
+    mask = torch.ones(n, n, dtype=torch.bool, device=law.device).triu(1)
+    state = (model.subject_distribution(law) + model.input_distribution(law))[None]
+    memories = []
+    for layer, block in enumerate(model.stages):
+        observed = block.observed_read(state, tape[None], layer)
+        memory = state + observed
+        memories.append(memory)
+        state = _advance(block, state, observed, memory, mask)
+    return memories
+
+
 class PositionFreePhrase:
     """Cache the estimator prompt history for independent, prompt-conditioned phrase queries."""
 
@@ -106,14 +115,16 @@ class PositionFreePhrase:
         self.prompt = ids
         tape, law = reader.deployed_inputs(ids)
         n = len(prompt)
-        pos_mask = torch.ones(n, n, dtype=torch.bool, device=self.device).triu(1)
-        state = (model.subject_distribution(law) + model.input_distribution(law))[None]
-        self.prompt_memory = []
-        for layer, block in enumerate(model.stages):
-            obs = block.observed_read(state, tape[None], layer)
-            prompt_memory = state + obs
-            state = _advance(block, state, obs, prompt_memory, pos_mask)
-            self.prompt_memory.append(prompt_memory)
+        self.prompt_memory = _prompt_memory(model, tape, law)
+
+        self.protocol = PROTOCOL
+        self.prompt_rate = None
+        if model.config.get("deployed_input") == "prompt_uniform":
+            # The uniform CE_without query reads only the fixed prompt and predicts
+            # the same greedy event as CE_with. Use its output as the initial law.
+            logits = model(tape, law, prompt_lengths=[n])
+            self.prompt_rate = logits[-1].float().softmax(-1)
+            self.protocol = "prompt_uniform_greedy_prior_phrase_local_zero"
 
     @torch.inference_mode()
     def scores(self, queries, *, batch_size=32):
@@ -138,9 +149,17 @@ class PositionFreePhrase:
                     [queries[i] for i in ix], device=self.device, dtype=torch.long
                 )
                 tape, law = _phrase_native_inputs(self.reader, self.prompt, ids)
-                state = self.model.subject_distribution(
-                    law
-                ) + self.model.input_distribution(law)
+                if self.prompt_rate is None:
+                    input_features = self.model.input_distribution(law)
+                else:
+                    first = self.model.input_distribution(self.prompt_rate).expand(
+                        len(ix), 1, -1
+                    )
+                    following = torch.nn.functional.embedding(
+                        ids[:, 1:], self.model.input_distribution.weight.T
+                    )
+                    input_features = torch.cat((first, following), dim=1)
+                state = self.model.subject_distribution(law) + input_features
                 future = torch.ones(
                     length, length, dtype=torch.bool, device=self.device
                 ).triu(1)

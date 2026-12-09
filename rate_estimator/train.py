@@ -27,6 +27,7 @@ class Training:
     learning_rate: float = 3e-4
     eval_interval: int = 64
     eval_draws: int = 2
+    deployed_input: str = "prefix"
 
     def __post_init__(self):
         for name in (
@@ -201,13 +202,21 @@ def run(settings, output, resume=False, *, commit=lambda: None, replay="native")
     for group in train.values():
         group.loss_weight = total / (len(train) * len(group.ids))
     torch.manual_seed(seed)
+    ck = torch.load(latest, weights_only=True, map_location="cpu") if resume else None
+    # Older runs can omit the mode in settings. Their saved architecture determines resume.
+    mode = ck["config"].get("deployed_input", "prefix") if resume else cfg.deployed_input
     model = RateEstimator(
-        reader.vocab, reader.hidden, cfg.stages, cfg.width, cfg.heads, reader.depth
+        reader.vocab,
+        reader.hidden,
+        cfg.stages,
+        cfg.width,
+        cfg.heads,
+        reader.depth,
+        deployed_input=mode,
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate)
     step, history, metrics = 0, [], []
     if resume:
-        ck = torch.load(latest, weights_only=True, map_location="cpu")
         if (
             ck["trace_hash"] != digest
             or (ck["settings"] | {"updates": limit}) != settings
@@ -216,6 +225,7 @@ def run(settings, output, resume=False, *, commit=lambda: None, replay="native")
             raise ValueError(
                 "Resume requires the same data and settings, with at least the saved number of updates"
             )
+        model.restore_format(ck["config"])
         model.load_state_dict(ck["weights"])
         optimizer.load_state_dict(ck["optimizer"])
         step, history, metrics = ck["step"], ck["training_history"], ck["history"]
@@ -245,6 +255,11 @@ def run(settings, output, resume=False, *, commit=lambda: None, replay="native")
         tmp = latest.with_suffix(".pt.tmp")
         torch.save(state, tmp)
         tmp.replace(latest)
+        if step == 2496 and cfg.width == 512:
+            warm = root / "warm-anywhere-2496.pt"
+            tmp = warm.with_suffix(".tmp")
+            torch.save({k: state[k] for k in ("weights", "config", "settings", "step")}, tmp)
+            tmp.replace(warm)
         write_json(root / "metrics.json", dict(training=history, validation=metrics))
         commit()
         print(f"Update {step}: held-out CE {metrics[-1]['ce']:.5f}", flush=True)

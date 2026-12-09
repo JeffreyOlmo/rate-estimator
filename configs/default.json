@@ -18,6 +18,7 @@
   "seed": 208110,
   "updates": 12500,
   "training": {
+    "deployed_input": "prefix",
     "width": 512,
     "heads": 4,
     "stages": 2,

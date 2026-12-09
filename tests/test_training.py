@@ -6,7 +6,7 @@ import torch
 from transformers import Qwen3_5ForCausalLM
 from rate_estimator.data import load_corpus
 from rate_estimator.model import RateEstimator
-from rate_estimator.phrase import PROTOCOL, PositionFreePhrase
+from rate_estimator.scan import PROTOCOL, PhraseOccurrence
 from rate_estimator.predict import main as predict
 from rate_estimator.subject import load_reader
 from rate_estimator.teacher import replay_batch
@@ -63,6 +63,7 @@ def test_train_resume_and_predict(tmp_path, qwen_config, monkeypatch, capsys):
     torch.testing.assert_close(trace[-1].to_dense()[0], gold)
     path = run(cfg, tmp_path / "resume")
     ck = torch.load(path, weights_only=True)
+    assert ck["config"]["deployed_input"] == "prefix"
     assert (
         ck["training_history"][0]["ce"] > 0
         and ck["training_history"][0]["assisted_ce"] > 0
@@ -91,8 +92,8 @@ def test_train_resume_and_predict(tmp_path, qwen_config, monkeypatch, capsys):
     model = RateEstimator.from_checkpoint(a)
     queries = [[5, 7], [6], [6, 4, 2]]
     torch.testing.assert_close(
-        PositionFreePhrase(model, subject, prompt).scores(queries),
-        PositionFreePhrase(RateEstimator.from_checkpoint(b), subject, prompt).scores(
+        PhraseOccurrence(model, subject, prompt).scores(queries),
+        PhraseOccurrence(RateEstimator.from_checkpoint(b), subject, prompt).scores(
             queries
         ),
         atol=1e-7,
@@ -118,7 +119,7 @@ def test_train_resume_and_predict(tmp_path, qwen_config, monkeypatch, capsys):
         got = json.loads(capsys.readouterr().out)
         assert got["protocol"] == PROTOCOL and got["query"] == [5, 7]
         assert got["score"] == pytest.approx(
-            PositionFreePhrase(model, subject, prompt).scores([[5, 7]]).item()
+            PhraseOccurrence(model, subject, prompt).scores([[5, 7]]).item()
         )
     monkeypatch.setattr(
         sys, "argv", ["predict", str(path), str(prefix), "--query-token", "7"]
@@ -132,9 +133,42 @@ def test_train_resume_and_predict(tmp_path, qwen_config, monkeypatch, capsys):
     assert got["rate"] == pytest.approx(expected)
 
 
-def test_deployed_gradients_only_reach_the_fixed_prompt_tape():
-    torch.manual_seed(810)
+def test_default_attention_reaches_generated_history_and_isolates_branches():
+    from rate_estimator.teacher import BranchStates
+
+    torch.manual_seed(52)
     model = RateEstimator(7, 5, 2, 8, 2, read_depth=2)
+    tape = torch.randn(9, 2, 5, requires_grad=True)
+    law = torch.rand(9, 7).softmax(-1)
+    children = torch.randn(9, 2, 2, 5, requires_grad=True)
+    branches = [BranchStates(pair, torch.tensor([0.4, 0.6])) for pair in children]
+    layout = dict(prompt_lengths=[2, 1], segment_lengths=[5, 4])
+    memories = []
+    hook = model.stages[-1].history.register_forward_pre_hook(
+        lambda _, args: memories.append(args[2])
+    )
+    try:
+        deployed, assisted = model(tape, law, branches, **layout)
+    finally:
+        hook.remove()
+    torch.testing.assert_close(deployed, model(tape, law, **layout))
+    for cut, visible in [(0, [0]), (3, [0, 1, 2, 3]), (7, [5, 6, 7])]:
+        for outputs in (deployed, assisted):
+            history_grad, tape_grad, child_grad = torch.autograd.grad(
+                outputs[cut, 3], (memories[0], tape, children),
+                retain_graph=True, allow_unused=True,
+            )
+            for grad in (history_grad, tape_grad):
+                assert grad.flatten(1).abs().sum(1).nonzero().flatten().tolist() == visible
+            if outputs is deployed:
+                assert child_grad is None
+            else:
+                assert child_grad.flatten(1).abs().sum(1).nonzero().flatten().tolist() == [cut]
+
+
+def test_prompt_only_checkpoint_gradients_only_reach_the_fixed_prompt_tape():
+    torch.manual_seed(810)
+    model = RateEstimator(7, 5, 2, 8, 2, read_depth=2, deployed_input="prompt_prefix_softmax")
     actual = torch.randn(9, 2, 5, requires_grad=True)
     law = torch.rand(9, 7).softmax(-1).detach().requires_grad_()
     logits = model(actual, law, prompt_lengths=[2, 3], segment_lengths=[5, 4])
@@ -156,3 +190,40 @@ def test_deployed_gradients_only_reach_the_fixed_prompt_tape():
             set(prompt + [cut])
         )
         assert attention.abs().max().item() > 1e-6
+
+
+def test_uniform_input_only_changes_the_deployed_path():
+    from rate_estimator.teacher import BranchStates
+
+    torch.manual_seed(31)
+    params = dict(vocab=13, native_width=8, stages=2, width=8, heads=2, read_depth=2)
+    original = RateEstimator(**params)
+    uniform = RateEstimator(**params, deployed_input="prompt_uniform")
+    uniform.load_state_dict(original.state_dict())
+    tape = torch.randn(8, 2, 8, requires_grad=True)
+    law = torch.randn(8, 13).softmax(-1).requires_grad_()
+    branches = [BranchStates(torch.randn(1, 2, 8), torch.ones(1)) for _ in range(8)]
+    packing = dict(segment_lengths=[4, 4], prompt_lengths=[2, 2])
+    direct, assisted = uniform(tape, law, branches, **packing)
+    _, control = original(tape, law, branches, **packing)
+    torch.testing.assert_close(assisted, control)
+    torch.testing.assert_close(direct, uniform(tape, law, **packing))
+    assert not torch.allclose(direct[1], direct[2])
+    assert not torch.allclose(direct[5], direct[6])
+    legacy = RateEstimator.from_checkpoint(
+        dict(
+            config={k: v for k, v in uniform.config.items() if k != "format_version"},
+            weights=uniform.state_dict(),
+        )
+    )
+    old_direct, old_assisted = legacy(tape, law, branches, **packing)
+    torch.testing.assert_close(old_direct[1:4], old_direct[1].expand(3, -1))
+    torch.testing.assert_close(old_assisted, assisted)
+    tg, pg = torch.autograd.grad(direct[3, 0], (tape, law))
+    for grad in (tg, pg):
+        assert grad[:2].abs().max() > 0
+        assert grad[2:].count_nonzero() == 0
+    restored = RateEstimator.from_checkpoint(
+        dict(config=uniform.config, weights=uniform.state_dict())
+    )
+    torch.testing.assert_close(direct, restored(tape, law, **packing))

@@ -17,6 +17,7 @@ fused = ["flash-linear-attention==0.6.1", "kernels==0.19.1"]
 [project.scripts]
 rate-estimator = "rate_estimator.train:main"
 rate-estimator-pretraining = "rate_estimator.train:main"
+rate-estimator-posttraining = "rate_estimator.posttrain:main"
 rate-estimator-predict = "rate_estimator.predict:main"
 
 [tool.setuptools]

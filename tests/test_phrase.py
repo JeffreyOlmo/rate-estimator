@@ -141,3 +141,25 @@ def test_qwen_content_only_prompt_edges_and_causality():
     torch.testing.assert_close(p[0, 0], p[1, 0])
     t2, _ = _phrase_native_inputs(reader, torch.tensor([1, 1, 2]), qids)
     assert not torch.allclose(t[0, 0], t2[0, 0])
+
+
+def test_first_phrase_input_uses_uniform_prompt_readout():
+    _, reader = setup()
+    model = RateEstimator(
+        11, 8, 2, width=8, heads=2, read_depth=1, deployed_input="prompt_uniform"
+    ).eval()
+    probe = PositionFreePhrase(model, reader, [3, 7, 2])
+    tape, law = reader.deployed_inputs(torch.tensor([3, 7, 2]))
+    expected = model(tape, law, prompt_lengths=[3])[-1].softmax(-1)
+    torch.testing.assert_close(expected, probe.prompt_rate)
+    inputs = []
+    handle = model.input_distribution.register_forward_pre_hook(
+        lambda m, args: inputs.append(args[0].detach().clone())
+    )
+    try:
+        score = probe.scores([[2, 7, 1]])
+    finally:
+        handle.remove()
+    assert score.isfinite().all()
+    torch.testing.assert_close(inputs[0], expected)
+    assert probe.protocol == "prompt_uniform_greedy_prior_phrase_local_zero"

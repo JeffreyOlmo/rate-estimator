@@ -138,8 +138,11 @@ class RateEstimator(nn.Module):
         heads,
         read_depth,
         branch_attention_prior="law_mass",
+        deployed_input="prefix",
     ):
         super().__init__()
+        if deployed_input not in ("prefix", "prompt_prefix_softmax", "prompt_uniform"):
+            raise ValueError(f"Unknown deployed input: {deployed_input}")
         if branch_attention_prior not in ("law_mass", "uniform"):
             raise ValueError(
                 f"Unknown branch attention prior: {branch_attention_prior}"
@@ -154,10 +157,13 @@ class RateEstimator(nn.Module):
             all_future=False,
             cross_history=False,
         )
-        self.native_depth = read_depth
+        self.native_depth = stages if read_depth is None else read_depth
         self.config.update(
-            read_depth=read_depth, deployed_input="prompt_prefix_softmax"
+            read_depth=read_depth, deployed_input=deployed_input,
+            format_version=1 if deployed_input == "prefix" else 2,
         )
+        frequencies = 10000.0 ** (-torch.arange(0, width, 2).float() / width)
+        self.register_buffer("position_frequencies", frequencies, persistent=False)
         self.subject_distribution = nn.Linear(vocab, width, bias=False)
         self.input_distribution = nn.Linear(vocab, width, bias=False)
         self.stages = nn.ModuleList(
@@ -166,6 +172,20 @@ class RateEstimator(nn.Module):
         )
         self.output_norm = nn.LayerNorm(width)
         self.rate_head = nn.Linear(width, vocab)
+
+    def position_deployed_input(self, features, positions):
+        """Encode the zero-based cut within its own trace, before the first layer."""
+        if self.config["format_version"] == 1:
+            return features
+        angles = positions.unsqueeze(-1) * self.position_frequencies
+        encoding = torch.stack((angles.sin(), angles.cos()), dim=-1).flatten(-2)
+        return features + encoding[..., : features.size(-1)].to(features.dtype)
+
+    def restore_format(self, config):
+        version = config.get("format_version", 1)
+        if version not in (1, 2):
+            raise ValueError(f"Unsupported rate estimator checkpoint version {version}")
+        self.config["format_version"] = version
 
     def forward(
         self, actual, softmax, branches=None, *, prompt_lengths, segment_lengths=None
@@ -195,32 +215,40 @@ class RateEstimator(nn.Module):
                 lens, output_size=cuts
             )
             future |= segment[:, None] != segment[None, :]
-        indices, offset = [], 0
-        for n, length in zip(prompt_lengths, lengths, strict=True):
-            indices.extend(range(offset, offset + n))
-            offset += length
-        prompt_idx = torch.tensor(indices, device=state.device)
-        prompt_mask = future.index_select(1, prompt_idx)
-        deployed = law
-        if branches is None:
-            state = state.index_select(0, prompt_idx)
-            actual = actual.index_select(0, prompt_idx)
-            future = prompt_mask.index_select(0, prompt_idx)
+        prompt_only = self.config["deployed_input"] != "prefix"
+        if prompt_only:
+            indices, offset = [], 0
+            for n, length in zip(prompt_lengths, lengths, strict=True):
+                indices.extend(range(offset, offset + n))
+                offset += length
+            prompt_idx = torch.tensor(indices, device=state.device)
+            prompt_mask = future.index_select(1, prompt_idx)
+            deployed = (
+                self.input_distribution.weight.mean(dim=1).expand_as(law)
+                if self.config["deployed_input"] == "prompt_uniform"
+                else law
+            )
+            positions = torch.cat([torch.arange(n, device=state.device) for n in lengths])
+            deployed = self.position_deployed_input(deployed, positions)
+            if branches is None:
+                state = state.index_select(0, prompt_idx)
+                actual = actual.index_select(0, prompt_idx)
+                future = prompt_mask.index_select(0, prompt_idx)
         for layer, block in enumerate(self.stages):
             observed = block.observed_read(state, actual, layer)
-            memory = state + observed
-            if branches is not None:
-                memory = memory.index_select(0, prompt_idx)
-            read = block.history(
-                block.norm(deployed),
-                memory,
-                memory,
-                attn_mask=prompt_mask,
-                need_weights=False,
-            )[0]
-            before = deployed + read
-            deployed = block.finish(before + block.predict(before))
-            context = observed + block.history_read(state, observed, future)
+            if prompt_only:
+                memory = state + observed
+                if branches is not None:
+                    memory = memory.index_select(0, prompt_idx)
+                read = block.history(
+                    block.norm(deployed), memory, memory, attn_mask=prompt_mask,
+                    need_weights=False,
+                )[0]
+                before = deployed + read
+                deployed = block.finish(before + block.predict(before))
+            # Both heads read the same causal estimator history. A hypothetical
+            # child enters only the assisted state at its own cut.
+            context = block.free_context(state, observed, future)
             before = state + context
             state = block.finish(before + block.predict(before))
             if branches is not None:
@@ -228,7 +256,7 @@ class RateEstimator(nn.Module):
                 teacher = block.finish(
                     before + block.branch_message(before, branches, layer)
                 )
-        logits = self.rate_head(self.output_norm(deployed))
+        logits = self.rate_head(self.output_norm(deployed if prompt_only else state))
         if branches is None:
             return logits
         return logits, self.rate_head(self.output_norm(teacher))
@@ -237,28 +265,26 @@ class RateEstimator(nn.Module):
     def from_checkpoint(cls, checkpoint, device="cpu"):
         cfg = checkpoint["config"]
         if (
-            cfg.get("deployed_input") != "prompt_prefix_softmax"
+            cfg.get("deployed_input", "prefix")
+            not in ("prefix", "prompt_prefix_softmax", "prompt_uniform")
+            or cfg.get("softmax_mean_head")
             or cfg.get("all_future")
             or cfg.get("cross_history")
             or checkpoint.get("objective") is not None
             or checkpoint.get("sequence_head") is not None
         ):
             raise ValueError(
-                "Expected a prompt-attending one-step pretraining checkpoint"
+                "Expected a one-step vocabulary-head pretraining checkpoint"
             )
+        mode = cfg.get("deployed_input", "prefix")
         model = cls(
             **{
-                k: cfg[k]
-                for k in (
-                    "vocab",
-                    "native_width",
-                    "stages",
-                    "width",
-                    "heads",
-                    "read_depth",
-                    "branch_attention_prior",
-                )
-            }
+                k: cfg[k] for k in ("vocab", "native_width", "stages", "width", "heads")
+            },
+            read_depth=cfg.get("read_depth"),
+            branch_attention_prior=cfg.get("branch_attention_prior", "law_mass"),
+            deployed_input=mode,
         )
+        model.restore_format(cfg)
         model.load_state_dict(checkpoint["weights"])
         return model.to(device).eval()
