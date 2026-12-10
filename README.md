@@ -41,6 +41,8 @@ Posttraining samples 32 fixed prompts per update, draws two eligible parent phra
 
 Prediction encodes the prompt once with Qwen. The first estimator step receives Qwen’s last prompt softmax. Each later step receives the preceding estimator output softmax and attends to the prompt and earlier estimator states. The terminal head reads the ordered query (one to three token IDs) after 50 steps. This default generates zero Qwen continuation tokens. For posttrained checkpoints, `--window N` reads the same head early and changes the compute budget; the training target remains the 50-token event.
 
+The [Tokyo Skytree worked example](docs/examples/tokyo-skytree-mascot/README.md) derives a one-sided error bound for a terminal phrase forecast and includes the [general proof](docs/cotrained_rate_estimator_certificate.md).
+
 ## Predict phrase occurrence with a pretraining-only checkpoint
 
 Supply the fixed chat-formatted prompt as a JSON array of token IDs. To score a contiguous phrase appearing **at least once anywhere in the emitted response**, pass its token IDs in order. A singleton uses the same command.
