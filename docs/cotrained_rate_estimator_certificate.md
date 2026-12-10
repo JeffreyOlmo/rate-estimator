@@ -55,7 +55,7 @@ For $0<m_-<1$, the lower endpoint is zero if $\varepsilon\ge-\log(1-m_-)$. Other
 
 ### Worked example with exact first-token weights
 
-On the Tokyo Skytree prompt, the step-1,600 estimator forecasts a **55.75083%** probability of emitting the double-newline token in the next 50 reply tokens. Weighting all 49-step child forecasts by Qwen’s native first-token probabilities gives **72.22619%**. Their signed difference is the theorem’s first propagation term, $d_0=-0.1647535986$. The corresponding binary excess cross-entropy is **0.0576465244 nats**. Both calculations use all 248,320 token IDs and require no sampled continuations. An end-to-end certificate still needs the later propagation terms and the final one-step loss, or an independent bound on the weighted child error. [Worked calculation and verifier](examples/tokyo-skytree/README.md)
+After the Tokyo Skytree prompt, the step-1,600 estimator predicts a **44.05747%** chance of emitting the token ` large` (ID 3349) within 50 reply tokens. Averaging the 49-step child forecasts using Qwen’s native first-token probabilities gives **45.50762%**. Evaluating all 248,320 first-token IDs yields the signed first propagation term $d_0=-0.0145015675$ and binary excess cross-entropy **0.0004256863 nats**. A bound on the full occurrence rate also needs the remaining child error. [Worked calculation and verifier](examples/tokyo-skytree/README.md)
 
 ## Alternative two-sided certificates
 

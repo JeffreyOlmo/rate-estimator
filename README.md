@@ -41,7 +41,7 @@ Posttraining samples 32 fixed prompts per update, draws two eligible parent phra
 
 Prediction encodes the prompt once with Qwen. The first estimator step receives Qwen’s last prompt softmax. Each later step receives the preceding estimator output softmax and attends to the prompt and earlier estimator states. The terminal head reads the ordered query (one to three token IDs) after 50 steps. This default generates zero Qwen continuation tokens. For posttrained checkpoints, `--window N` reads the same head early and changes the compute budget; the training target remains the 50-token event.
 
-The [Tokyo Skytree worked example](docs/examples/tokyo-skytree/README.md) computes the first propagation loss under Qwen’s own next-token probabilities. It includes all vocabulary contributions, a verifier and the [general proof](docs/cotrained_rate_estimator_certificate.md).
+The [Tokyo Skytree worked example](docs/examples/tokyo-skytree/README.md) asks whether Qwen will say “large” within 50 reply tokens. It computes the first propagation loss under Qwen’s own next-token probabilities. It includes all vocabulary contributions, a verifier and the [general proof](docs/cotrained_rate_estimator_certificate.md).
 
 ## Predict phrase occurrence with a pretraining-only checkpoint
 

@@ -24,6 +24,7 @@ def decimal(ratio):
 
 def main():
     meta = json.loads((HERE / "native-root.json").read_text())
+    print(f"Query {meta['token']!r}, ID {meta['token_id']}, checkpoint {meta['checkpoint_step']}")
     n = meta["vocab_size"]
     root = table("native-children.bin.gz", "<fd", meta["table_sha256"], n)
     edges = table("two-position.bin.gz", "<dd", meta["two_position_sha256"], n)
@@ -53,6 +54,7 @@ def main():
         b, q = decimal(mixture), decimal(Fraction(meta["parent"]))
         ce = -b * q.ln() - (1 - b) * (1 - q).ln()
         kl = b * (b / q).ln() + (1 - b) * ((1 - b) / (1 - q)).ln()
+        assert abs(ce - Decimal(str(meta["cross_entropy_nats"]))) < Decimal("1e-14")
         assert abs(kl - Decimal(str(meta["excess_ce_nats"]))) < Decimal("1e-14")
         print(f"Tokens {n}, parent {q:.12f}, child mixture {b:.12f}")
         print(f"Parent minus child mixture {decimal(delta):+.12f}")
