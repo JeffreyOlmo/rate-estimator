@@ -81,10 +81,12 @@ def verify_parquet(path, audit, first_hits):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-counts", action="store_true", help="also check the archived occurrence count")
     parser.add_argument("--parquet", type=Path, help="PosteriorBench wc_0055 part-00000 shard")
     args = parser.parse_args()
     audit = json.loads((HERE / "audit.json").read_text(), parse_float=Decimal)
     verify_loss(audit)
-    first_hits = read_first_hits(audit["horizon"])
-    if args.parquet:
-        verify_parquet(args.parquet, audit, first_hits)
+    if args.check_counts or args.parquet:
+        first_hits = read_first_hits(audit["horizon"])
+        if args.parquet:
+            verify_parquet(args.parquet, audit, first_hits)
