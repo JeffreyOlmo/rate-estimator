@@ -53,9 +53,9 @@ For $0<m_-<1$, the lower endpoint is zero if $\varepsilon\ge-\log(1-m_-)$. Other
 
 **Cotraining rule.** At initialization and each accepted checkpoint, establish the signed upper bounds and the base KL budget for that checkpoint’s subject, estimator, and input law. Accept the one-sided claim for each deployment query only if $q_{\rm deploy}\le2L$. Applying the theorem at each accepted update proves the claim throughout training. For estimates from finite audits, the upper bounds on both the signed discrepancies and the base KL must hold jointly over the queries and checkpoints claimed. Exact enumeration on a recorded outcome bank certifies that empirical law; covering new subject draws requires bounds under their law.
 
-### Worked example deriving 83.49% from rollout losses
+### Worked example with exact first-token weights
 
-For the Tokyo Skytree prompt, the full 50-step estimator predicted a 93.45% chance of emitting the token ` mascot`. The signed propagation discrepancies and the one-step excess CE certify a lower bound of 83.49% on the 400-response empirical law. The verifier derives the endpoint directly from the saved aggregates. Its optional count check gives 89%. Applying the same theorem to fresh temperature-1 generations requires bounding the expectations under Qwen’s native branch probabilities. [Tokyo Skytree proof and verification](examples/tokyo-skytree-mascot/README.md)
+On the Tokyo Skytree prompt, the step-1,600 estimator forecasts a **55.75083%** probability of emitting the double-newline token in the next 50 reply tokens. Weighting all 49-step child forecasts by Qwen’s native first-token probabilities gives **72.22619%**. Their signed difference is the theorem’s first propagation term, $d_0=-0.1647535986$. The corresponding binary excess cross-entropy is **0.0576465244 nats**. Both calculations use all 248,320 token IDs and require no sampled continuations. An end-to-end certificate still needs the later propagation terms and the final one-step loss, or an independent bound on the weighted child error. [Worked calculation and verifier](examples/tokyo-skytree/README.md)
 
 ## Alternative two-sided certificates
 
