@@ -144,6 +144,10 @@ def evaluate(model, reader, val, cfg, device, prompt_cache, full=False):
 
 
 def run(settings, output, resume=False, *, commit=lambda: None, replay="native"):
+    if settings.get("recipe") == "gelu_arc_winner_id_128":
+        from .arc_train import run as run_arc
+
+        return run_arc(settings, output, resume, commit=commit)
     cfg = Training(**settings.get("training", {}))
     name = settings["run"]
     limit, seed = settings["updates"], settings.get("seed", 208110)

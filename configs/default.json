@@ -1,27 +1,8 @@
 {
-  "run": "posteriorbench-greedy",
-  "traces": {
-    "format": "posteriorbench",
-    "source": "Transluce/PosteriorBench",
-    "revision": "v1.0.0",
-    "exclude_reference_rows": true,
-    "train_per_prompt": 5000,
-    "validation_per_prompt": 256
-  },
-  "input_law": {
-    "type": "uniform_prompts"
-  },
-  "subject": {
-    "model": "Qwen/Qwen3.5-0.8B",
-    "revision": "2fc06364715b967f1860aea9cf38778875588b17"
-  },
-  "seed": 208110,
-  "updates": 12500,
-  "training": {
-    "deployed_input": "prefix",
-    "width": 512,
-    "heads": 4,
-    "stages": 2,
-    "records_per_step": 8
-  }
+  "recipe": "gelu_arc_winner_id_128",
+  "run": "gelu-arc-winner-id-128",
+  "reference": "/results/arc-lpe-gelu1-20261121-01",
+  "counting_corpus": "/results/prefix-prism/prism-arc-eight-law-sequence-corpus-100x/corpus",
+  "evaluation_corpus": "/results/prefix-prism/prism-bidirectional-prefix-ngram-weighted-ce-width256-20261204/corpus",
+  "seed": 208110
 }

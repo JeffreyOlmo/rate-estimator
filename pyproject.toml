@@ -11,6 +11,7 @@ dependencies = ["torch>=2.11,<3", "transformers==5.13.1", "numpy>=1.26,<3", "hug
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+arc = ["datasets", "jaxtyping", "fancy-einsum", "blobfile", "boostedblob"]
 modal = ["modal>=1,<2"]
 fused = ["flash-linear-attention==0.6.1", "kernels==0.19.1"]
 
@@ -24,4 +25,4 @@ rate-estimator-predict = "rate_estimator.predict:main"
 packages = ["rate_estimator"]
 
 [tool.setuptools.data-files]
-"share/rate-estimator" = ["configs/default.json"]
+"share/rate-estimator" = ["configs/default.json", "configs/posteriorbench-greedy.json"]

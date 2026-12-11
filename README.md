@@ -1,16 +1,28 @@
 # Rate estimator
 
-Train a small transformer to predict which token a frozen Qwen3.5 model will choose greedily after consuming one more input token. The estimator produces a normalized distribution over Qwen’s vocabulary. The default phrase recipe then posttrains a terminal occurrence head on a deterministic, prompt-conditioned estimator rollout.
+## Default pretraining
 
-## Train
+`rate-estimator-pretraining` trains a width-512, four-head estimator on the frozen ARC GELU-1L subject. Its winner-ID recipe takes one uncertain ARC input per prefix, draws up to **128 distinct inputs** in ARC-probability order without replacement, and exposes each branch’s greedy winner embedding in the values of layerwise attention. The order-corrected **first 64 draws** supply the vocabulary cross-entropy target for both the prefix-only and branch-assisted predictions. The prefix supplies frozen subject activations. Each update uses one prefix from each of the eight ARC laws. Evaluation enumerates winner rates on 64 held-out prefixes every 16 updates. Training stops after 256 updates without a cumulative 0.01-nat gain in assisted validation CE.
+
+On Modal, with access to the prepared ARC artifacts on the experiment volume:
 
 ```sh
-python -m pip install -e .
-rate-estimator-pretraining configs/default.json
-rate-estimator-pretraining configs/default.json --resume
+python -m pip install -e '.[modal]'
+modal run --detach run_modal.py
 ```
 
-The [example](configs/default.json) reproduces the width-512, two-layer design with four attention heads and eight responses per update. It uses a pinned Qwen3.5-0.8B and 20 PosteriorBench prompts, with 5,000 training and 256 validation responses per prompt. The loader excludes released reference rows before forming the split. Weights, optimizer state, validation metrics and split row IDs go under `runs/<run>/`. Resume checks the trace contents and run settings. Increase `updates` to extend a run.
+For local training, install the package and the ARC subject implementation, then set the three asset paths in [the default config](configs/default.json). The reference directory supplies the verified subject, eight input laws and corrected caps pointer. The corpus directories supply prompt and continuation matrices named `<law>-counting.pt` and `<law>-evaluation.pt`. These experiment assets are external to the repository.
+
+```sh
+python -m pip install -e '.[arc]'
+python -m pip install --no-deps git+https://github.com/alignment-research-center/low-probability-estimation.git@acad4a70523032eeb85439b5a22e921eaab1cceb
+rate-estimator-pretraining
+rate-estimator-pretraining --resume
+```
+
+## Qwen pretraining for phrase posttraining
+
+Use `rate-estimator-pretraining configs/posteriorbench-greedy.json` for the Qwen3.5-0.8B width-512 warm start used by the phrase instructions below. This recipe uses 20 PosteriorBench prompts with disjoint training and validation responses.
 
 At each response cut, collect the next input tokens observed after that exact prefix. For each distinct token, run Qwen on the prefix plus that token and record its greedy winner. Weight each winner by how often the input token occurred at the cut. A child seen three times contributes three votes. This histogram is the target for two cross-entropies:
 
@@ -26,11 +38,11 @@ To use your own traces, set `traces` to `{"format":"jsonl","source":"rows.jsonl"
 {"prompt_id":"p1","row":1,"split":"validation","prompt_token_ids":[12,34],"token_ids":[56,90]}
 ```
 
-For a B200 on Modal, install `.[modal]` and run `modal run --detach run_modal.py --config configs/default.json`. The launcher stores checkpoints on the `rate-estimator-runs` volume under `runs/<run>/`. Local training defaults to native replay. On a supported CUDA system, install `.[fused]` to use `--replay fused` or `--replay fused_cached`.
+For a B200 on Modal, install `.[modal]` and run `modal run --detach run_modal.py --config configs/posteriorbench-greedy.json`. The launcher stores checkpoints on the `rate-estimator-runs` volume under `runs/<run>/`. Local training defaults to native replay. On a supported CUDA system, install `.[fused]` to use `--replay fused` or `--replay fused_cached`.
 
 ## Posttrain and predict phrase occurrence
 
-Pretraining saves the width-512 warm start at update 2,496. From the same working directory, run:
+Qwen pretraining saves the width-512 warm start at update 2,496. From the same working directory, run:
 
 ```sh
 rate-estimator-posttraining
