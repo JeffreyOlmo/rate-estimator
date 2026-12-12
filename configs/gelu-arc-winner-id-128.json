@@ -1,0 +1,8 @@
+{
+  "recipe": "gelu_arc_winner_id_128",
+  "run": "gelu-arc-winner-id-128",
+  "reference": "/results/arc-lpe-gelu1-20261121-01",
+  "counting_corpus": "/results/prefix-prism/prism-arc-eight-law-sequence-corpus-100x/corpus",
+  "evaluation_corpus": "/results/prefix-prism/prism-bidirectional-prefix-ngram-weighted-ce-width256-20261204/corpus",
+  "seed": 208110
+}

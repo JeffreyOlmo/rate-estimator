@@ -53,6 +53,19 @@ def load_corpus(spec):
         return read_jsonl(spec["source"])
     if fmt != "posteriorbench":
         raise ValueError(f"Unknown trace format {fmt!r}")
+    n, v = spec["train_per_prompt"], spec["validation_per_prompt"]
+    if min(n, v) < 1:
+        raise ValueError("Both splits need responses for each prompt")
+    train, val = {}, {}
+    for pid, prompt, records in posteriorbench_rows(spec, n + v):
+        train[pid] = ResponseGroup(prompt, records[:n])
+        val[pid] = ResponseGroup(prompt, records[n:])
+        print(f"{pid}: {n} training, {v} held-out responses", flush=True)
+    return train, val
+
+
+def posteriorbench_rows(spec, count):
+    """Read the first eligible native responses in release order for each prompt."""
     import pyarrow.parquet as pq
     from huggingface_hub import hf_hub_download
 
@@ -72,7 +85,6 @@ def load_corpus(spec):
         file("tasks/tasks.parquet"), columns=["prompt_id", "prompt_token_ids"]
     ).to_pylist():
         prompts[row["prompt_id"]] = row["prompt_token_ids"]
-    n, v = spec["train_per_prompt"], spec["validation_per_prompt"]
     excluded = defaultdict(set)
     if spec.get("exclude_reference_rows", False):
         reference_table = pq.read_table(
@@ -81,14 +93,13 @@ def load_corpus(spec):
         for task in reference_table.to_pylist():
             pid = task["task_id"].split("/", 1)[0]
             excluded[pid].update(ref["row"] for ref in task["references"])
-    if min(n, v) < 1 or not prompts:
-        raise ValueError("Both splits need responses for each prompt")
-    train, val = {}, {}
+    if count < 1 or not prompts:
+        raise ValueError("Expected prompts and a positive response count")
     for pid, prompt in sorted(prompts.items()):
         # The released rows are randomly ordered within prompt. Read just the needed shards.
         records = []
         part = 0
-        while len(records) < n + v:
+        while len(records) < count:
             shard = file(f"corpus/{pid}/part-{part:05d}.parquet")
             for batch in pq.ParquetFile(shard).iter_batches(
                 batch_size=1024, columns=["row", "token_ids"]
@@ -96,16 +107,13 @@ def load_corpus(spec):
                 eligible = (
                     r for r in batch.to_pylist() if r["row"] not in excluded[pid]
                 )
-                records.extend(islice(eligible, n + v - len(records)))
-                if len(records) == n + v:
+                records.extend(islice(eligible, count - len(records)))
+                if len(records) == count:
                     break
             part += 1
         if len({r["row"] for r in records}) != len(records):
             raise ValueError(f"Repeated archive row ID in {pid}")
-        train[pid] = ResponseGroup(prompt, records[:n])
-        val[pid] = ResponseGroup(prompt, records[n:])
-        print(f"{pid}: {n} training, {v} held-out responses", flush=True)
-    return train, val
+        yield pid, tuple(prompt), records
 
 
 def read_jsonl(path):

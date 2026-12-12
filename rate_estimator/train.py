@@ -148,6 +148,10 @@ def run(settings, output, resume=False, *, commit=lambda: None, replay="native")
         from .arc_train import run as run_arc
 
         return run_arc(settings, output, resume, commit=commit)
+    if settings.get("recipe") == "qwen_sequence_reverse":
+        from .sequence_reverse import run as run_reverse
+
+        return run_reverse(settings, output, resume, replay=replay, commit=commit)
     cfg = Training(**settings.get("training", {}))
     name = settings["run"]
     limit, seed = settings["updates"], settings.get("seed", 208110)

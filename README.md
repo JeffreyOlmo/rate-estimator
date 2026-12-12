@@ -2,22 +2,36 @@
 
 ## Default pretraining
 
-`rate-estimator-pretraining` trains a width-512, four-head estimator on the frozen ARC GELU-1L subject. Its winner-ID recipe takes one uncertain ARC input per prefix, draws up to **128 distinct inputs** in ARC-probability order without replacement, and exposes each branch’s greedy winner embedding in the values of layerwise attention. The order-corrected **first 64 draws** supply the vocabulary cross-entropy target for both the prefix-only and branch-assisted predictions. The prefix supplies frozen subject activations. Each update uses one prefix from each of the eight ARC laws. Evaluation enumerates winner rates on 64 held-out prefixes every 16 updates. Training stops after 256 updates without a cumulative 0.01-nat gain in assisted validation CE.
+At each response position, the estimator observes **Qwen’s greedy winner after it reads the sampled token** and predicts which token Qwen just read. Both passes predict that same token. For a label at position `t`, the assisted pass reads Qwen’s layerwise activations at positions strictly before `t`. The unassisted pass receives only the winner ID. Training sums their vocabulary cross-entropies and averages over response positions in four trajectories per optimizer update.
+
+```sh
+python -m pip install -e .
+rate-estimator-pretraining
+rate-estimator-pretraining --resume
+```
+
+The [default config](configs/default.json) pins Qwen3.5-0.8B and the public PosteriorBench release. Training uses 15 prompts and holds out five entire prompts. For each prompt it starts with 4,096 recorded responses after excluding benchmark reference rows, then filters the excluded adjacent token pair across each complete trajectory. Held-out CE is evaluated every 16 updates on four fixed responses per held-out prompt. Training stops after 256 updates without a cumulative 0.01-nat improvement in unassisted CE. For a bounded run, set `updates` in a copy of the config.
+
+To run on Modal, install `.[modal]` and use `modal run --detach run_modal.py`. To reproduce the earlier inclusive-mask ablation, set `"strict_prefix": false` and choose a fresh run name. Resume uses the saved mask. Reverse checkpoints predating the mask field use inclusive attention.
+
+## GELU/ARC winner-rate pretraining
+
+`rate-estimator-pretraining configs/gelu-arc-winner-id-128.json` trains a width-512, four-head estimator on the frozen ARC GELU-1L subject. Its winner-ID recipe takes one uncertain ARC input per prefix, draws up to **128 distinct inputs** in ARC-probability order without replacement, and exposes each branch’s greedy winner embedding in the values of layerwise attention. The order-corrected **first 64 draws** supply the vocabulary cross-entropy target for both the prefix-only and branch-assisted predictions. The prefix supplies frozen subject activations. Each update uses one prefix from each of the eight ARC laws. Evaluation enumerates winner rates on 64 held-out prefixes every 16 updates. Training stops after 256 updates without a cumulative 0.01-nat gain in assisted validation CE.
 
 On Modal, with access to the prepared ARC artifacts on the experiment volume:
 
 ```sh
 python -m pip install -e '.[modal]'
-modal run --detach run_modal.py
+modal run --detach run_modal.py --config configs/gelu-arc-winner-id-128.json
 ```
 
-For local training, install the package and the ARC subject implementation, then set the three asset paths in [the default config](configs/default.json). The reference directory supplies the verified subject, eight input laws and corrected caps pointer. The corpus directories supply prompt and continuation matrices named `<law>-counting.pt` and `<law>-evaluation.pt`. These experiment assets are external to the repository.
+For local training, install the package and the ARC subject implementation, then set the three asset paths in [the ARC config](configs/gelu-arc-winner-id-128.json). The reference directory supplies the verified subject, eight input laws and corrected caps pointer. The corpus directories supply prompt and continuation matrices named `<law>-counting.pt` and `<law>-evaluation.pt`. These experiment assets are external to the repository.
 
 ```sh
 python -m pip install -e '.[arc]'
 python -m pip install --no-deps git+https://github.com/alignment-research-center/low-probability-estimation.git@acad4a70523032eeb85439b5a22e921eaab1cceb
-rate-estimator-pretraining
-rate-estimator-pretraining --resume
+rate-estimator-pretraining configs/gelu-arc-winner-id-128.json
+rate-estimator-pretraining configs/gelu-arc-winner-id-128.json --resume
 ```
 
 ## Qwen pretraining for phrase posttraining

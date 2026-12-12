@@ -7,9 +7,9 @@ from rate_estimator import arc_train, train
 from rate_estimator.arc_model import LayerwiseSinglePositionEstimator
 
 
-def test_default_dispatch_and_nested_panels(monkeypatch, tmp_path):
+def test_arc_dispatch_and_nested_panels(monkeypatch, tmp_path):
     settings = json.loads(
-        (Path(__file__).parents[1] / "configs/default.json").read_text()
+        (Path(__file__).parents[1] / "configs/gelu-arc-winner-id-128.json").read_text()
     )
     monkeypatch.setattr(arc_train, "run", lambda cfg, *a, **kw: cfg["recipe"])
     assert train.run(settings, tmp_path) == "gelu_arc_winner_id_128"

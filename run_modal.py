@@ -76,11 +76,12 @@ def train_arc(settings, resume):
 
 
 @app.local_entrypoint()
-def main(
-    config: str = "configs/default.json", resume: bool = False, replay: str = "fused"
-):
+def main(config: str = "configs/default.json", resume: bool = False, replay: str = ""):
     settings = json.loads(Path(config).read_text())
     if settings.get("recipe") == "gelu_arc_winner_id_128":
         print(train_arc.remote(settings, resume))
     else:
-        print(train.remote(settings, resume, replay))
+        default_replay = (
+            "native" if settings.get("recipe") == "qwen_sequence_reverse" else "fused"
+        )
+        print(train.remote(settings, resume, replay or default_replay))

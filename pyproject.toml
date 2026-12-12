@@ -25,4 +25,4 @@ rate-estimator-predict = "rate_estimator.predict:main"
 packages = ["rate_estimator"]
 
 [tool.setuptools.data-files]
-"share/rate-estimator" = ["configs/default.json", "configs/posteriorbench-greedy.json"]
+"share/rate-estimator" = ["configs/default.json", "configs/posteriorbench-greedy.json", "configs/gelu-arc-winner-id-128.json"]
