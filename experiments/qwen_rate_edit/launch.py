@@ -2,7 +2,7 @@
 
 import json
 import modal
-from experiments.posteriorbench_gap.modal_continue import VOLUME, make_image
+from experiments.posteriorbench_gap.modal_shared import VOLUME, make_image
 from experiments.qwen_rate_edit.panel import OUT, ROOT, DASH, RUN
 
 
@@ -17,7 +17,7 @@ def main():
     if dest.exists():
         raise FileExistsError(dest)
     source = ROOT / "experiments/qwen_rate_edit/edit.py"
-    image = make_image(64).add_local_file(
+    image = make_image().add_local_file(
         source, "/root/experiments/qwen_rate_edit/edit.py"
     )
     prompts = json.loads((DASH / RUN / "settings.json").read_text())["settings"][

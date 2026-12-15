@@ -8,7 +8,7 @@ import time
 import torch
 from torch.utils._pytree import tree_map
 
-from .continuous import plan_block
+from .multiprompt import plan_block
 from .model import Config
 from .multiprompt import (PromptEstimator, SEED, LR, SPLITS, atomic, checked_material,
                           corpus, prepare_cache, make_backward, sample, monitor, package_rates)

@@ -1,7 +1,7 @@
 """Single capped follow-up on a small subset of the existing evaluation panel."""
 
 import modal
-from experiments.posteriorbench_gap.modal_continue import VOLUME, make_image
+from experiments.posteriorbench_gap.modal_shared import VOLUME, make_image
 from experiments.qwen_rate_edit.panel import OUT, ROOT
 
 
@@ -15,7 +15,7 @@ def main():
     dest = OUT / "rare"
     if dest.exists():
         raise FileExistsError(dest)
-    image = make_image(64)
+    image = make_image()
     for name in ["edit", "rare"]:
         rel = "experiments/qwen_rate_edit/" + name + ".py"
         image = image.add_local_file(ROOT / rel, "/root/" + rel)

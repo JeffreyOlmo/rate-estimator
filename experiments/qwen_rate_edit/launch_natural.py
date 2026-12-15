@@ -1,7 +1,7 @@
 """Isolated model copies. This job uses only locally archived inputs and matrices."""
 
 import modal
-from experiments.posteriorbench_gap.modal_continue import make_image
+from experiments.posteriorbench_gap.modal_shared import make_image
 from experiments.qwen_rate_edit.panel import OUT, ROOT
 
 
@@ -15,7 +15,7 @@ def main():
     dest = OUT / "natural"
     if dest.exists():
         raise FileExistsError(dest)
-    image = make_image(64)
+    image = make_image()
     for name in ("edit", "rare", "natural"):
         rel = "experiments/qwen_rate_edit/" + name + ".py"
         image = image.add_local_file(ROOT / rel, "/root/" + rel)

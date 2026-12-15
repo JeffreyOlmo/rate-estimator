@@ -2,7 +2,7 @@
 
 import modal
 from .panel import ROOT, FOCUS, OUT
-from experiments.posteriorbench_gap.modal_continue import DATA, make_image
+from experiments.posteriorbench_gap.modal_shared import DATA, make_image
 
 
 def worker():
@@ -15,7 +15,7 @@ def main():
     dest = OUT / "trial"
     if dest.exists():
         raise FileExistsError(dest)
-    image = make_image(64)
+    image = make_image()
     for path in [
         "qwen_rate_edit/edit",
         "qwen_rate_edit/rare",

@@ -16,9 +16,9 @@ def _worker(case, arm, factors):
 
 
 def image_for_case(data):
-    from experiments.posteriorbench_gap.modal_continue import make_image
+    from experiments.posteriorbench_gap.modal_shared import make_image
 
-    image = make_image(64, data=Path(data).resolve())
+    image = make_image(data=Path(data).resolve())
     for name in (
         "edit.py",
         "rare.py",

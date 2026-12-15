@@ -2,23 +2,17 @@
 
 ## Shared 15-prompt run with 64 random masks per record
 
-The [Modal launcher](modal_multi.py) uses the 15 training prompts from the archived [PosteriorBench split](../../artifacts/qwen-operator/main/source.json). Its five held-out prompts stay separate. The estimator shares both 24-layer stacks and the vocabulary head across prompts. A learned offset identifies each prompt distribution. Both discovery draws come from that same prompt.
+The [mirror launcher](modal_mirror.py) uses the 15 training prompts from the archived [PosteriorBench split](../../artifacts/qwen-operator/main/source.json). Its five held-out prompts stay separate. The estimator shares both 24-layer stacks and the vocabulary head across prompts. A learned offset identifies each prompt distribution. Both discovery draws come from that same prompt.
 
 Within each prompt, [the sampler](fixed_masks.py) makes 64 independently shuffled passes through the retained training records. Each visit gets an independent random count and subset of hidden positions across the whole 50-token response. Identical masks can recur by chance. Each of the three receiver roles uses the same mask for that visit. The cache uses the longest visible causal prefix required for each record across its 64 masks. Later positions stay inaccessible on visits with shorter visible prefixes.
 
 With seed 6157 the 38,208 training records yield 2,445,312 masked examples in 38,208 batches of 64. A batch belongs to one prompt. Training uses the mean hidden-token cross-entropy per example. The best checkpoint minimizes mean development loss across the 15 prompts. Each prefix frequency uses the held-out count for its own prompt as the denominator.
 
-The shared run writes its mask counts and digests to `mask_budget.json` on the Modal volume. Its checkpoints store the mask cursors, sampler states, prompt order and model configuration. Use a fresh name for a new fit. The optional `--steps` flag selects the earlier sampling scheme with replacement.
+The current [training instructions](../../README.md#qwen-mirror) cover fresh fits and restarts. The [block scheduler](multiprompt.py) regenerates the mask order from the block seed and restores per-prompt cursors from the step count. The [trainer](mirror.py) checks the saved prompt order, input digests, assignments and configuration.
 
-### Faster shared training
+### Earlier width-64 benchmarks
 
-For a new 64-mask run I recommend **`--engine graph`**. It keeps FP32 training and uses a CUDA graph for the forward and backward passes. The launch command below starts a new paid Modal run. Accelerated runs get a separate folder by default.
-
-~~~sh
-python -m experiments.posteriorbench_gap.modal_multi --masks-per-record 64 --engine graph
-~~~
-
-The default `dense` preserves the original procedure. [Checkpoint continuation](continuous.py) reads the recorded engine and treats a missing field as `dense`. The three faster modes preserve the prompt order, mask stream, discovery samples, three receiver roles, mean loss per mask, update count, learning rate schedule, dev selection and law-only scoring.
+The [previous launchers and benchmark](https://github.com/JeffreyOlmo/rate-estimator/tree/be7b6ac0779eecee72f085a48e3cad646a2f0239/experiments/posteriorbench_gap) ran the smaller width comparisons. The current mirror uses the graph-based BF16 engine.
 
 The original trainer sends all rows padded to the longest visible prefix in the batch and repeats each native vector for the three roles. With the fixed 64-mask plan this amounts to 76,720,704 positions transferred for 6,333,506 visible positions. [Packed replay](training_speed.py) sends only the visible vectors. At each layer the model computes native keys and values once per visible position per direction. Each receiver still has its own query and attention output. The graph uses 448 slots, covering the largest batch in this plan (414 visible positions). Empty or larger batches use ordinary execution without truncation.
 
@@ -31,7 +25,7 @@ Two synthetic benchmarks used the same model dimensions, sampler distribution, p
 | `graph` | 165.8 | 152.6 | 3.43 GB | 0.00000191 |
 | `graph-bf16` | — | 125.2 | 2.61 GB | 0.000392 |
 
-FP32 graph replay saved an estimated 27–43 minutes of update time over 38,208 steps by extrapolating each benchmark separately. The [benchmark](benchmark_speed.py) uses synthetic inputs and does not mount training volumes. Repeating it incurs GPU charges. These measurements do not establish time to a target dev loss.
+FP32 graph replay saved an estimated 27–43 minutes of update time over 38,208 steps by extrapolating each benchmark separately. The benchmark used synthetic inputs. These measurements do not establish time to a target dev loss.
 
 The mixed-precision mode uses BF16 autocast in the model forward pass and FP32 for vocabulary probabilities, loss, parameters, optimizer state and evaluation. On three archived width-64 batches with real Qwen states, I compared the graph loss formulation on CPU with the original loss. Relative gradient error was below 0.000001 in FP32 and 0.0064–0.0123 with BF16. These checks measure local numerical differences. Long-run accuracy and stability with BF16 remain unverified.
 

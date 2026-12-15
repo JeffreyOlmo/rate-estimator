@@ -3,7 +3,7 @@
 import re
 import modal
 from .panel import ROOT, OUT
-from experiments.posteriorbench_gap.modal_continue import DATA, make_image
+from experiments.posteriorbench_gap.modal_shared import DATA, make_image
 
 DEST = OUT / "wide"
 
@@ -17,7 +17,7 @@ def worker():
 def main():
     if DEST.exists():
         raise FileExistsError(DEST)
-    img = make_image(64)
+    img = make_image()
     for name in [
         "qwen_rate_edit/edit",
         "qwen_rate_edit/rare",

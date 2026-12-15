@@ -98,7 +98,7 @@ I verified the pinned input digests, split IDs and tokens against the original r
 
 These are snapshots during the audit. The four greedy panels contained 72 dev and 156 test events each. Each sampled panel contained 171 dev and 455 test events. I recomputed held-out counts, training counts and prefix scores. For mixed step 128 the published rates still ended at step 1. I regenerated the step 128 panels in memory and compared them with the public scorer. They matched exactly. The dashboard now distinguishes the latest logged step from the latest published rates.
 
-A seventh run, `sampled50/mixed-w256-2048`, was streaming results without a local checkpoint. Its settings and [launcher](modal_width.py) select width 256 and the same two stacks. The reconstructed parameter count was 55,229,669. The first batch loss agreed with the logged GPU loss to within $10^{-6}$ nats on CPU. This does not verify the learned weights.
+A seventh run, `sampled50/mixed-w256-2048`, was streaming results without a local checkpoint. Its settings and [launcher](https://github.com/JeffreyOlmo/rate-estimator/blob/be7b6ac0779eecee72f085a48e3cad646a2f0239/experiments/posteriorbench_gap/modal_width.py) select width 256 and the same two stacks. The reconstructed parameter count was 55,229,669. The first batch loss agreed with the logged GPU loss to within $10^{-6}$ nats on CPU. This does not verify the learned weights.
 
 ### Numerical consistency of native prefixes
 

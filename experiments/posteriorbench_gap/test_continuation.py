@@ -5,7 +5,7 @@ from unittest.mock import patch
 import torch
 
 from .model import backward_and_clip, clip_unit_norm, Config, Estimator
-from .continuous import plan_block
+from .multiprompt import plan_block
 from .sampled import exposures
 from .test_fixed_masks import bank
 from .test_sampled import tiny

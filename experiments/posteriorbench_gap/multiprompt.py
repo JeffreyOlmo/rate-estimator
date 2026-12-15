@@ -1,11 +1,6 @@
 """Joint PosteriorBench fit. One learned law vector per prompt, shared stacks and head."""
 
-import hashlib
 import json
-import math
-import random
-import time
-from pathlib import Path
 
 import torch
 from torch import nn
@@ -15,7 +10,7 @@ from .fixed_masks import interleave, make_plan, next_batch
 from .model import Config, Estimator, backward_and_clip, masks
 from .prepare import BANK, DIGESTS, REVISION, SPLITS, native_rows, run_layers
 from .sampled import exposures
-from .sampled_eval import validation_panel, live_panel, direct, joint_factors, record_extended
+from .sampled_eval import validation_panel, live_panel, record_extended
 
 BATCH = 24
 SEED = 6157
@@ -243,153 +238,16 @@ def package_rates(rates, step, best, points):
     rates.update(best=best, snapshots=True)
 
 
-@torch.no_grad()
-def evaluate(model, banks, root, best):
-    snapshot = torch.load(root / "best.pt", weights_only=True, map_location="cpu")
-    check_prompt_order(model, banks)
-    if snapshot["step"] != best or tuple(snapshot["prompts"]) != model.prompts:
-        raise ValueError("Wrong checkpoint or prompt order")
-    model.load_state_dict(snapshot["weights"])
-    model.eval()
-    outputs = {}
-    for i, b in enumerate(banks):
-        model.active = i
-        pid = model.prompts[i]
-        split = b["splits"]["test"]
-        rows = b["tokens"][split[:, 1]]
-        y = direct(model, rows[:, 2:], batch=256)
-        x = torch.cat([joint_factors(model, block.cuda()).cpu() for block in rows.split(256)])
-        joint = y[:, -1] + x.sum(1)
-        if not joint.isfinite().all():
-            raise ArithmeticError("Nonfinite held-out log score")
-        atomic(root / (pid + "-paths.pt"), dict(row_ids=split[:, 0], output_log_rates=y,
-                                               input_log_conditionals=x, log_joint=joint))
-        outputs[pid] = dict(test_draws=len(rows), joint=float(-joint.mean()/50),
-                            continuation=float(-y[:, -1].mean()/48),
-                            curve=(-y.mean(0) / torch.arange(1, 49)).tolist())
-        print("Evaluated", pid, outputs[pid]["joint"], flush=True)
-    def mean(key):
-        return sum(o[key] for o in outputs.values()) / len(outputs)
-    return dict(checkpoint_step=best, by_prompt=outputs,
-                test_draws=sum(o["test_draws"] for o in outputs.values()),
-                joint_response_nats_per_token=mean("joint"),
-                continuation_nats_per_token=mean("continuation"),
-                depths={str(k+1):{"output_nats_per_token":sum(o["curve"][k] for o in outputs.values())/len(outputs)}
-                        for k in range(48)})
+def plan_block(banks, previous, batch_size=64):
+    """Regenerate exactly on retry. Start a fresh plan after all visits."""
 
-
-def run(prompts, steps, root, commit, masks_per_record=None, engine="dense"):
-    if engine not in ENGINES:
-        raise ValueError("Unknown training engine")
-    torch.set_num_threads(4)
-    torch.manual_seed(SEED)
-    torch.set_float32_matmul_precision("highest")
-    source = Path("/data")
-    root = Path(root)
-    root.mkdir(parents=True, exist_ok=False)
-    digests = checked_material(source, prompts)
-    banks = [corpus(source, p) for p in prompts]
-    batch_size = BATCH
-    if masks_per_record is not None:
-        if steps is not None or masks_per_record != 64:
-            raise ValueError("The 64-mask schedule determines its own number of steps")
-        batch_size = 64
-        for i, b in enumerate(banks):
-            b["batch_size"] = batch_size
-            b["mask_plan"] = make_plan(b, SEED + 10*i, masks_per_record)
-        order = interleave([b["mask_plan"] for b in banks], batch_size, SEED + 100)
-        steps = len(order)
-    else:
-        groups = list(range(len(prompts)))
-        order = []
-        picker = random.Random(SEED + 100)
-        while len(order) < steps:
-            picker.shuffle(groups)
-            order.extend(groups)
-        order = order[:steps]
-    counts = {s:sum(len(b["splits"][s]) for b in banks) for s in SPLITS}
-    meta = dict(prompt_id=f"{len(prompts)} prompts", raw=4096*len(prompts),
-                native_retained=sum(counts.values()), counts=counts, n=2, m=48)
-    cfg = Config(2, 48, 248320, 1024, 24, width=64, depth=24, mirror_native=True)
-    model = PromptEstimator(cfg, prompts).cuda()
-    settings = dict(task="sampled50", mode="permutation", steps=steps, width=64, depth=24,
-                    prompts=prompts, seed=SEED, batch=batch_size, lr=LR, warmup=128, interval=512,
-                    masks_per_record=masks_per_record, total_examples=steps * batch_size,
-                    mirror_native=True, native=True, dev_factors_per_row=2,
-                    parameters=sum(p.numel() for p in model.parameters()))
-    settings["engine"] = engine
-    info = dict(meta=meta, settings=settings)
-    atomic(root/"settings.json", info)
-    if masks_per_record is not None:
-        atomic(root/"mask_budget.json", {p:b["mask_plan"]["audit"] for p,b in zip(prompts,banks,strict=True)})
-    atomic(root/"splits.pt", dict(digests=digests,
-           assignments={p:b["splits"] for p,b in zip(prompts,banks,strict=True)}))
-    commit()
-    yield "setup", info
-    audit = []
+    stride = sum(len(b["splits"]["train"]) for b in banks)
+    block, offset = divmod(previous, stride)
+    seed = SEED + block * 1_000_000
     for i, b in enumerate(banks):
-        row = prepare_cache(b, order.count(i), SEED+10*i, source)
-        if b["meta"]["vocab"] != cfg.vocab or b["cache"].shape[1:] != (24, 1024):
-            raise ValueError("Different Qwen checkpoint")
-        audit.append(row)
-        print(row, flush=True)
-        yield "prepared", row
-    atomic(root/"audit.json",audit)
-    torch.cuda.empty_cache()
-    opt = torch.optim.AdamW(model.parameters(), lr=LR, fused=True)
-    backward = make_backward(model, engine)
-    start = time.monotonic()
-    best = float("inf")
-    series, rates, losses, norms = [], {}, [], []
-    for step,i in enumerate(order,1):
-        model.active = i
-        model.train()
-        opt.param_groups[0]["lr"] = LR * min(step/128, 1.)
-        loss, grad = backward(*sample(banks[i], cfg, engine))
-        norms.append(grad.detach())
-        losses.append(loss.detach())
-        opt.step()
-        if step not in (1,128,steps) and step % 512:
-            continue
-        dev, points = monitor(model, banks)
-        nll = sum(dev.values()) / len(dev)
-        log = dict(step=step, masked_examples=step*batch_size,
-                   dev_output_nats=nll, dev_by_prompt=dev, lr=opt.param_groups[0]["lr"],
-                   train_nats=float(torch.stack(losses).mean()),
-                   max_grad_norm=float(torch.stack(norms).max()), seconds=round(time.monotonic()-start, 2))
-        series.append(log)
-        losses.clear()
-        norms.clear()
-        if not math.isfinite(nll):
-            raise ArithmeticError("Nonfinite dev loss")
-        snapshot = dict(**model.snapshot(), prompts=prompts, settings=settings, step=step)
-        if nll < best:
-            best, best_step = nll, step
-            atomic(root/"best.pt",snapshot)
-        atomic(root/"last.pt", dict(**snapshot, optimizer=opt.state_dict(), order=order,
-                                  plan_cursors=[b.get("mask_plan", {}).get("cursor") for b in banks],
-                                  samplers=[(b["draw"].get_state(), b["rng"].get_state()) for b in banks]))
-        package_rates(rates, step, best_step, points)
-        atomic(root/"dashboard_rates.json", rates)
-        with (root/"history.jsonl").open("a") as f:
-            f.write(json.dumps(log, allow_nan=False)+"\n")
-        commit()
-        print("Checkpoint",step,"dev",nll,"best",best_step,flush=True)
-        if masks_per_record and step != 1:
-            # Relay only the new scores. The full snapshot stays on the volume.
-            yield "delta", log, best_step, {
-                s: rates[s]["scores"][str(step)]
-                + rates[s].get("extended", {}).get("scores", {}).get(str(step), [])
-                for s in ("dev", "test")
-            }
-        else:
-            yield "checkpoint", series, rates
-    if masks_per_record:
-        for b in banks:
-            plan = b["mask_plan"]
-            if plan["cursor"] != len(plan["index"]):
-                raise RuntimeError("Training stopped short of the per-record mask budget")
-    result = evaluate(model,banks,root,best_step)
-    atomic(root/"metrics.json",result)
-    commit()
-    yield "complete", result
+        b["batch_size"] = batch_size
+        b["mask_plan"] = make_plan(b, seed + 10*i, batch_size)
+    order = interleave([b["mask_plan"] for b in banks], batch_size, seed + 100)
+    for i in order[:offset]:
+        banks[i]["mask_plan"]["cursor"] += batch_size
+    return order, offset, seed

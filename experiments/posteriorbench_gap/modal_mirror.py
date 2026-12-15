@@ -6,7 +6,7 @@ import time
 
 import modal
 
-from .modal_continue import BASE, OUT, PARENT, VOLUME, make_image
+from .modal_shared import BASE, OUT, VOLUME, make_image
 
 NAME = "qwen-15-w1024-mirror"
 STEP_COUNT = 38208
@@ -31,13 +31,10 @@ def train(worker, prompts, root, target, volume, width, continuous):
     return call.object_id
 
 
-def display(name, rolling=False):
+def display(name):
     """Copy a consistent set of dashboard data only when a new step is available."""
     path = BASE + name + "/"
     dest = OUT / name
-    if rolling:
-        state = json.loads(b"".join(VOLUME.read_file(path+"cursor.json")))
-        path += state["slot"] + "/"
 
     def read(file):
         return b"".join(VOLUME.read_file(path + file))
@@ -64,22 +61,21 @@ def display(name, rolling=False):
     print("Published",name,step,flush=True)
 
 
-def relay(names):
+def relay(name):
     while True:
-        for name in names:
-            try:
-                display(name,name.endswith("-continuous"))
-            except FileNotFoundError:
-                pass
-            except Exception as exc:
-                print("Retrying display",name,type(exc).__name__,str(exc)[:150],flush=True)
+        try:
+            display(name)
+        except FileNotFoundError:
+            pass
+        except Exception as exc:
+            print("Retrying display", name, type(exc).__name__, str(exc)[:150], flush=True)
         time.sleep(25)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--width", type=int, choices=(1024, 2048), default=1024)
-    parser.add_argument("--display", choices=("mirror","smaller"))
+    parser.add_argument("--display", choices=("mirror",))
     parser.add_argument("--resume",action="store_true",help="Only use after the former app has stopped.")
     parser.add_argument("--continuous", action="store_true", help="Keep launching paid training blocks until stopped (width 1024 only)")
     args = parser.parse_args()
@@ -87,7 +83,7 @@ def main():
         parser.error("Continuous training requires width 1024")
     name = f"qwen-15-w{args.width}-mirror"
     if args.display:
-        relay([name] if args.display=="mirror" else [PARENT,"qwen-15-w64-continuous","qwen-w256-continuous"])
+        relay(name)
         return
     parent = json.loads((Path(__file__).with_name("reference_schedule.json")).read_text())["settings"]
     prompts = parent["prompts"]
@@ -100,7 +96,7 @@ def main():
         baseline = json.loads((OUT / NAME / "settings.json").read_text())["settings"]
         if baseline["prompts"] != prompts or baseline["width"] != 1024:
             raise ValueError("Different Qwen reference run")
-    image = make_image(64).add_local_file(Path(__file__).with_name("mirror.py"),
+    image = make_image().add_local_file(Path(__file__).with_name("mirror.py"),
                                          "/root/experiments/posteriorbench_gap/mirror.py")
     app = modal.App("posteriorbench-"+name,include_source=False)
     gpu, memory = ("H200", 131072) if args.width == 2048 else ("H100", 90112)

@@ -82,7 +82,7 @@ See [the editing guide](EDITING.md) for commands, prerequisites, checkpoint sele
 
 ## Other experiments
 
-- [GELU cotraining](experiments/gelu_cotrain/README.md) tracks a changing subject and compares live activation gradients, ordinary sampling and posterior proposals. The [teacher-forcing study](experiments/gelu_teacher/train.py) compares one-step labels with autonomous continuations.
+- [GELU cotraining](experiments/gelu_cotrain/README.md) tracks a changing subject and compares live activation gradients, ordinary sampling and posterior proposals.
 - [Interpreter study](experiments/interpreter_study/INTERIM.md) compares predictions on unfamiliar small subjects and their edited versions. A small learned message-passing model gets the subject's connectivity explicitly. Its transfer results belong to that separate control. [Reproduction guide](experiments/interpreter_study/RUNBOOK.md)
 - [ARC sequence benchmark](sequence_rates/README.md) retains the original law lengths, whole-trajectory holdout, three receiver roles and isolated prefix scoring. The verification record is evaluation-only.
 - [Mathematical notes](sequence_rates/README.md#theory) cover posterior identities, coverage, estimator variance and mask design.
@@ -100,3 +100,5 @@ python -m sequence_rates.notes.check_bidirectional_arc
 The tests use small local subjects. CUDA graph replay requires a GPU. Research launchers that depend on prepared ARC or Pile data list their external inputs in the corresponding guides.
 
 For the previous reverse-training and phrase-rollout code, use [the last pre-migration commit](https://github.com/JeffreyOlmo/rate-estimator/tree/a7a1999a97f01da071f8f91312778c6b20fea0e2) with its original environment and checkpoint configuration.
+
+For the retired width-64 and width-256 launchers and the GELU teacher-forcing pilot, use the [earlier experiment checkout](https://github.com/JeffreyOlmo/rate-estimator/tree/be7b6ac0779eecee72f085a48e3cad646a2f0239).
