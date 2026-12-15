@@ -1,0 +1,65 @@
+{
+  "settings": {
+    "steps": 2048,
+    "batch": 4,
+    "lr": 0.00015,
+    "warmup": 128,
+    "seed": 6157,
+    "mode": "permutation",
+    "interval": 128,
+    "width": 64,
+    "depth": 24,
+    "native": true,
+    "mirror_native": true,
+    "parameters": 9347621,
+    "task": "sampled50",
+    "dev_factors_per_row": 2
+  },
+  "meta": {
+    "prompt_id": "wc_0055",
+    "prompt": [
+      248045,
+      846,
+      198,
+      14749,
+      369,
+      279,
+      81743,
+      364,
+      279,
+      25358,
+      14296,
+      9066,
+      30,
+      248046,
+      198,
+      248045,
+      74455,
+      198,
+      248068,
+      271,
+      248069,
+      271
+    ],
+    "seed": 208110,
+    "n": 2,
+    "m": 48,
+    "vocab": 248320,
+    "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+    "digests": {
+      "posteriorbench-native-4096-v1/wc_0055.pt": "17e8cff613cc9cfd5763de95ddc51a0e52c72a1442142fceaef12c057005cb72",
+      "qwen/config.json": "b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204",
+      "qwen/model.safetensors.index.json": "d8a08838a613b025eb7952ed9db11696213e57e76a375661ef5c12f9dd5dcf4e",
+      "qwen/model.safetensors-00001-of-00001.safetensors": "04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696"
+    },
+    "raw": 4096,
+    "native_retained": 4018,
+    "counts": {
+      "discovery": 249,
+      "train": 2507,
+      "dev": 251,
+      "test": 1011
+    },
+    "task": "sampled50"
+  }
+}

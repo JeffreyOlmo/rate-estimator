@@ -1,0 +1,274 @@
+{
+  "original": {
+    "name": "s-permutation-replicates",
+    "stage": "gelu",
+    "config": {
+      "data": "stoch-a",
+      "steps": 32768,
+      "patience": 6144,
+      "arms": [
+        {
+          "name": "s-random-finger-1",
+          "mode": "random",
+          "access": "fingerprint",
+          "seed": 314159
+        },
+        {
+          "name": "s-random-none-1",
+          "mode": "random",
+          "access": "none",
+          "seed": 314159
+        },
+        {
+          "name": "s-random-2",
+          "mode": "random",
+          "access": "native",
+          "seed": 271828
+        },
+        {
+          "name": "s-random-finger-2",
+          "mode": "random",
+          "access": "fingerprint",
+          "seed": 271828
+        },
+        {
+          "name": "s-random-none-2",
+          "mode": "random",
+          "access": "none",
+          "seed": 271828
+        },
+        {
+          "name": "s-random-3",
+          "mode": "random",
+          "access": "native",
+          "seed": 161803
+        },
+        {
+          "name": "s-random-finger-3",
+          "mode": "random",
+          "access": "fingerprint",
+          "seed": 161803
+        },
+        {
+          "name": "s-random-none-3",
+          "mode": "random",
+          "access": "none",
+          "seed": 161803
+        }
+      ]
+    }
+  },
+  "originalLong": {
+    "name": "s-permutation-long",
+    "stage": "gelu",
+    "config": {
+      "data": "stoch-a",
+      "arms": [
+        {
+          "name": "s-random-long-1",
+          "mode": "random",
+          "resume": "s-random-1",
+          "steps": 131072,
+          "earliest": 65536,
+          "patience": 16384,
+          "retain": [
+            49152,
+            65536,
+            81920,
+            98304,
+            114688,
+            131072
+          ]
+        },
+        {
+          "name": "s-scoring-long-1",
+          "mode": "scoring",
+          "access": "none",
+          "resume": "s-scoring-1",
+          "steps": 131072,
+          "earliest": 65536,
+          "patience": 16384,
+          "retain": [
+            49152,
+            65536,
+            81920,
+            98304,
+            114688,
+            131072
+          ]
+        }
+      ]
+    }
+  },
+  "originaleval": {
+    "name": "eval-permutation-replicates",
+    "stage": "score",
+    "config": {
+      "data": "stoch-a",
+      "reference": "exact-a",
+      "conditional": "conditional-a",
+      "arms": [
+        {
+          "name": "s-random-finger-1",
+          "tape": true,
+          "aux": true
+        },
+        {
+          "name": "s-random-none-1",
+          "tape": true,
+          "aux": true
+        },
+        {
+          "name": "s-random-2",
+          "tape": true,
+          "aux": true
+        },
+        {
+          "name": "s-random-finger-2",
+          "tape": true,
+          "aux": true
+        },
+        {
+          "name": "s-random-none-2",
+          "tape": true,
+          "aux": true
+        },
+        {
+          "name": "s-random-3",
+          "tape": true,
+          "aux": true
+        },
+        {
+          "name": "s-random-finger-3",
+          "tape": true,
+          "aux": true
+        },
+        {
+          "name": "s-random-none-3",
+          "tape": true,
+          "aux": true
+        }
+      ]
+    }
+  },
+  "origevallong": {
+    "name": "eval-permutation-long",
+    "stage": "score",
+    "config": {
+      "data": "stoch-a",
+      "reference": "exact-a",
+      "conditional": "conditional-a",
+      "tune": "scoring-base-a",
+      "arms": [
+        {
+          "name": "s-random-long-1",
+          "posterior": true,
+          "ar": true,
+          "aux": true,
+          "tape": true,
+          "recursive": true
+        },
+        {
+          "name": "s-scoring-long-1",
+          "aux": true
+        },
+        {
+          "name": "s-random-long-1",
+          "step": 49152,
+          "if_reached": true
+        },
+        {
+          "name": "s-random-long-1",
+          "step": 65536,
+          "if_reached": true
+        },
+        {
+          "name": "s-random-long-1",
+          "step": 81920,
+          "if_reached": true
+        },
+        {
+          "name": "s-random-long-1",
+          "step": 98304,
+          "if_reached": true
+        },
+        {
+          "name": "s-random-long-1",
+          "step": 114688,
+          "if_reached": true
+        },
+        {
+          "name": "s-random-long-1",
+          "step": 131072,
+          "if_reached": true
+        },
+        {
+          "name": "s-scoring-long-1",
+          "step": 49152,
+          "if_reached": true
+        },
+        {
+          "name": "s-scoring-long-1",
+          "step": 65536,
+          "if_reached": true
+        },
+        {
+          "name": "s-scoring-long-1",
+          "step": 81920,
+          "if_reached": true
+        },
+        {
+          "name": "s-scoring-long-1",
+          "step": 98304,
+          "if_reached": true
+        },
+        {
+          "name": "s-scoring-long-1",
+          "step": 114688,
+          "if_reached": true
+        },
+        {
+          "name": "s-scoring-long-1",
+          "step": 131072,
+          "if_reached": true
+        }
+      ]
+    }
+  },
+  "rarecontrols": {
+    "name": "finite-rarity-controls",
+    "stage": "finite",
+    "config": {
+      "task": "rare",
+      "size": 65536,
+      "steps": 8192,
+      "width": 32,
+      "arms": [
+        {
+          "name": "rare-isolated-64-identity",
+          "source": "identity",
+          "denom": 64,
+          "mode": "scoring",
+          "roles": false
+        },
+        {
+          "name": "rare-isolated-64-and",
+          "source": "and",
+          "denom": 64,
+          "mode": "scoring",
+          "roles": false
+        }
+      ]
+    }
+  },
+  "rarecontroleval": {
+    "name": "eval-rarity-controls",
+    "stage": "finite_eval",
+    "config": {
+      "arms": [
+        "rare-isolated-64-identity",
+        "rare-isolated-64-and"
+      ]
+    }
+  }
+}

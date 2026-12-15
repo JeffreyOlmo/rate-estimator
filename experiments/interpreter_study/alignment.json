@@ -1,0 +1,281 @@
+{
+  "align64": {
+    "stage": "meta",
+    "name": "align-train-64",
+    "config": {
+      "teachers": "teachers-a",
+      "mode": "local",
+      "steps": 16384,
+      "subjects": 64,
+      "arms": [
+        {
+          "name": "align-input-64-1",
+          "access": "align",
+          "align": "input",
+          "width": 32,
+          "seed": 76543
+        },
+        {
+          "name": "align-both-64-1",
+          "access": "align",
+          "align": "both",
+          "width": 32,
+          "seed": 76543
+        },
+        {
+          "name": "align-all-64-1",
+          "access": "align",
+          "align": "all",
+          "width": 32,
+          "seed": 76543
+        },
+        {
+          "name": "align-dorm-64-1",
+          "access": "align",
+          "align": "both",
+          "width": 32,
+          "seed": 76543,
+          "dormant": true
+        },
+        {
+          "name": "align-input-64-2",
+          "access": "align",
+          "align": "input",
+          "width": 32,
+          "seed": 9331
+        },
+        {
+          "name": "align-both-64-2",
+          "access": "align",
+          "align": "both",
+          "width": 32,
+          "seed": 9331
+        },
+        {
+          "name": "align-all-64-2",
+          "access": "align",
+          "align": "all",
+          "width": 32,
+          "seed": 9331
+        },
+        {
+          "name": "align-dorm-64-2",
+          "access": "align",
+          "align": "both",
+          "width": 32,
+          "seed": 9331,
+          "dormant": true
+        },
+        {
+          "name": "align-input-64-3",
+          "access": "align",
+          "align": "input",
+          "width": 32,
+          "seed": 76217
+        },
+        {
+          "name": "align-both-64-3",
+          "access": "align",
+          "align": "both",
+          "width": 32,
+          "seed": 76217
+        },
+        {
+          "name": "align-all-64-3",
+          "access": "align",
+          "align": "all",
+          "width": 32,
+          "seed": 76217
+        },
+        {
+          "name": "align-dorm-64-3",
+          "access": "align",
+          "align": "both",
+          "width": 32,
+          "seed": 76217,
+          "dormant": true
+        }
+      ]
+    }
+  },
+  "evalalign64": {
+    "stage": "meta_eval",
+    "name": "alignment-eval-64",
+    "config": {
+      "teachers": "teachers-a",
+      "times": [
+        4096,
+        6144
+      ],
+      "arms": [
+        {
+          "name": "align-input-64-1"
+        },
+        {
+          "name": "align-input-64-1",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-both-64-1"
+        },
+        {
+          "name": "align-both-64-1",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-all-64-1"
+        },
+        {
+          "name": "align-all-64-1",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-dorm-64-1"
+        },
+        {
+          "name": "align-dorm-64-1",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-input-64-2"
+        },
+        {
+          "name": "align-input-64-2",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-both-64-2"
+        },
+        {
+          "name": "align-both-64-2",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-all-64-2"
+        },
+        {
+          "name": "align-all-64-2",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-dorm-64-2"
+        },
+        {
+          "name": "align-dorm-64-2",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-input-64-3"
+        },
+        {
+          "name": "align-input-64-3",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-both-64-3"
+        },
+        {
+          "name": "align-both-64-3",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-all-64-3"
+        },
+        {
+          "name": "align-all-64-3",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-dorm-64-3"
+        },
+        {
+          "name": "align-dorm-64-3",
+          "checkpoint": "last"
+        }
+      ]
+    }
+  },
+  "align2048": {
+    "stage": "meta",
+    "name": "align-train-2048",
+    "config": {
+      "teachers": "teachers-a",
+      "mode": "local",
+      "steps": 16384,
+      "subjects": 2048,
+      "arms": [
+        {
+          "name": "align-input-2048-1",
+          "access": "align",
+          "align": "input",
+          "width": 32,
+          "seed": 76543
+        },
+        {
+          "name": "align-both-2048-1",
+          "access": "align",
+          "align": "both",
+          "width": 32,
+          "seed": 76543
+        },
+        {
+          "name": "align-all-2048-1",
+          "access": "align",
+          "align": "all",
+          "width": 32,
+          "seed": 76543
+        },
+        {
+          "name": "align-dorm-2048-1",
+          "access": "align",
+          "align": "both",
+          "width": 32,
+          "seed": 76543,
+          "dormant": true
+        }
+      ],
+      "more": "more-a"
+    }
+  },
+  "evalalign2048": {
+    "stage": "meta_eval",
+    "name": "alignment-eval-2048",
+    "config": {
+      "teachers": "teachers-a",
+      "times": [
+        4096,
+        6144
+      ],
+      "arms": [
+        {
+          "name": "align-input-2048-1"
+        },
+        {
+          "name": "align-input-2048-1",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-both-2048-1"
+        },
+        {
+          "name": "align-both-2048-1",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-all-2048-1"
+        },
+        {
+          "name": "align-all-2048-1",
+          "checkpoint": "last"
+        },
+        {
+          "name": "align-dorm-2048-1"
+        },
+        {
+          "name": "align-dorm-2048-1",
+          "checkpoint": "last"
+        }
+      ]
+    }
+  }
+}

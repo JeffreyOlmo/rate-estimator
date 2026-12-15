@@ -1,0 +1,71 @@
+{
+  "output_id": 48262,
+  "greedy_endpoint_rates": {
+    "hex": 1.0052883375045262e-12,
+    "camel": 0.0,
+    "indent": 0.0,
+    "ifelse": 0.0,
+    "caps": 0.0,
+    "english": 0.0,
+    "spanish": 0.0,
+    "icl": 0.0
+  },
+  "stages": [
+    {
+      "trigger": 21826,
+      "trigger_position_zero_based": 1,
+      "units": [
+        966,
+        1613,
+        90,
+        569,
+        593
+      ],
+      "native_vocab_checked": 48262,
+      "single_unit_firing_counts": [
+        3908,
+        3689,
+        4041,
+        2259,
+        4581
+      ],
+      "false_positives_after_removing_each_unit": [
+        2,
+        1,
+        1,
+        1,
+        1
+      ],
+      "trigger_score": 2.000000238418579,
+      "highest_nontrigger_score": -1.9999998807907104
+    },
+    {
+      "trigger": 1636,
+      "trigger_position_zero_based": 2,
+      "units": [
+        736,
+        1010,
+        1543,
+        1792,
+        407
+      ],
+      "native_vocab_checked": 48262,
+      "single_unit_firing_counts": [
+        4703,
+        4954,
+        4450,
+        4691,
+        4861
+      ],
+      "false_positives_after_removing_each_unit": [
+        15,
+        6,
+        9,
+        1,
+        3
+      ],
+      "trigger_score": 2.000000476837158,
+      "highest_nontrigger_score": -2.000000238418579
+    }
+  ]
+}

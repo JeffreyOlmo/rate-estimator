@@ -1,0 +1,60 @@
+{
+  "blockref": {
+    "stage": "dependence",
+    "name": "swaps-a",
+    "config": {
+      "data": "stoch-a",
+      "seed": 1543092,
+      "pairs": 128,
+      "arms": [
+        "s-random-1",
+        "s-balanced-1",
+        "s-gap-1",
+        "s-mixed-1",
+        "s-scoring-1",
+        "s-balanced-long-1",
+        "s-finger-1",
+        "s-none-1",
+        "c-on-1",
+        "c-pile-1",
+        "c-on-long-1"
+      ]
+    }
+  },
+  "blockhead": {
+    "stage": "dependence",
+    "name": "swaps-b",
+    "config": {
+      "data": "stoch-a",
+      "reference": "swaps-a",
+      "arms": [
+        "p-on-1",
+        "p-pile-1",
+        "p-dense-1",
+        "p-basis-1",
+        "p-basis-extra-1",
+        "p-basis-pile-1",
+        "c-dense-1",
+        "c-basis-1"
+      ]
+    }
+  },
+  "blockmore": {
+    "stage": "dependence",
+    "name": "swaps-c",
+    "config": {
+      "data": "stoch-a",
+      "reference": "swaps-a",
+      "arms": [
+        "s-random-long-1",
+        "s-scoring-long-1",
+        "s-w128",
+        "s-n131072",
+        "s-balanced-2",
+        "s-balanced-3",
+        "s-random-2",
+        "s-random-3"
+      ]
+    }
+  }
+}

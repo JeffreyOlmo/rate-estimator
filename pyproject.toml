@@ -4,25 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rate-estimator"
-version = "0.2.0"
-description = "Prompt-conditioned rate estimation with a frozen Qwen3.5 subject"
-requires-python = ">=3.10"
-dependencies = ["torch>=2.11,<3", "transformers==5.13.1", "numpy>=1.26,<3", "huggingface-hub>=1,<2", "pyarrow>=18"]
+version = "0.3.0"
+description = "Bidirectional masked training, posterior inference and language model rate edits"
+requires-python = ">=3.11"
+dependencies = ["torch>=2.8,<3", "numpy>=1.26,<3"]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
-arc = ["datasets", "jaxtyping", "fancy-einsum", "blobfile", "boostedblob"]
+qwen = ["transformers==5.13.1", "safetensors==0.8.0", "huggingface-hub>=1,<2", "pyarrow>=18"]
+analysis = ["scipy>=1.15", "matplotlib>=3.9", "pandas>=2.2", "tokenizers>=0.22", "safetensors>=0.5"]
 modal = ["modal>=1,<2"]
-fused = ["flash-linear-attention==0.6.1", "kernels==0.19.1"]
+test = ["pyarrow>=18", "scipy>=1.15", "pandas>=2.2", "safetensors>=0.5", "tokenizers>=0.22"]
 
 [project.scripts]
-rate-estimator = "rate_estimator.train:main"
-rate-estimator-pretraining = "rate_estimator.train:main"
-rate-estimator-posttraining = "rate_estimator.posttrain:main"
-rate-estimator-predict = "rate_estimator.predict:main"
+rate-estimator = "rate_estimator.cli:main"
+rate-estimator-pretraining = "experiments.posteriorbench_gap.train:main"
+rate-estimator-predict = "experiments.posteriorbench_gap.score:main"
 
-[tool.setuptools]
-packages = ["rate_estimator"]
+[tool.setuptools.packages.find]
+include = ["rate_estimator*", "experiments*", "sequence_rates*", "research*", "arc_lm*"]
 
-[tool.setuptools.data-files]
-"share/rate-estimator" = ["configs/default.json", "configs/posteriorbench-greedy.json", "configs/gelu-arc-winner-id-128.json"]
+[tool.setuptools.package-data]
+"experiments.interpreter_study" = ["*.json"]
+"experiments.posteriorbench_gap" = ["*.json"]

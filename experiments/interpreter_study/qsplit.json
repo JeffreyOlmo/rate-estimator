@@ -1,0 +1,29 @@
+{
+  "qscore1a": {
+    "stage": "qscore",
+    "name": "q-eval-main-a",
+    "config": {
+      "data": "qbank-a",
+      "draws": 32768,
+      "batch": 512,
+      "arms": [
+        "q-on-1",
+        "q-pile-1"
+      ]
+    }
+  },
+  "qscore1b": {
+    "stage": "qscore",
+    "name": "q-eval-main-b",
+    "config": {
+      "data": "qbank-a",
+      "draws": 32768,
+      "batch": 512,
+      "arms": [
+        "q-splice-1",
+        "q-mix-1",
+        "q-posted-1"
+      ]
+    }
+  }
+}
