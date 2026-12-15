@@ -32,6 +32,27 @@ def sha(tensor):
 
 
 def read_mirror():
+    released = SOURCE / "mirror"
+    if released.exists():
+        from experiments.posteriorbench_gap.checkpoint import snapshot
+
+        snap = snapshot(released)
+        prompts = snap["prompts"]
+        digests = checked_material(SOURCE, prompts)
+        banks = {p: corpus(SOURCE, p) for p in prompts}
+        model = PromptEstimator.from_snapshot(snap, prompts[0], DEVICE).requires_grad_(
+            False
+        )
+        manifest = dict(
+            run=ROOT.name,
+            step=snap["step"],
+            settings=snap["settings"],
+            subject_digests=digests,
+            mirror_config=snap["config"],
+            release_files=snap["files"],
+        )
+        return model, banks, manifest
+
     marker = json.loads((ROOT / "cursor.json").read_text())
     assert marker["slot"] in ("a", "b")
     path = ROOT / (marker["slot"] + ".pt")

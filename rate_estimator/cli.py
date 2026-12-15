@@ -9,6 +9,7 @@ _COMMANDS = {
     "demo": "rate_estimator.demo",
     "assets": "rate_estimator.assets",
     "train": _GAP + "train",
+    "checkpoint": _GAP + "checkpoint",
     "score": _GAP + "score",
     "mirror": _GAP + "modal_mirror",
     "edit": "rate_estimator.edit",

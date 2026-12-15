@@ -42,8 +42,14 @@ class PromptEstimator(Estimator):
             saved["prompts"]
         ):
             raise ValueError("Checkpoint prompt order differs from training")
-        model = cls(Config.from_checkpoint(saved["config"]), saved["prompts"])
-        model.load_state_dict(saved["weights"])
+        if "files" in saved:
+            # Avoid allocating a second 3.28 GB copy when using mapped release shards.
+            with torch.device("meta"):
+                model = cls(Config.from_checkpoint(saved["config"]), saved["prompts"])
+            model.load_state_dict(saved["weights"], assign=True)
+        else:
+            model = cls(Config.from_checkpoint(saved["config"]), saved["prompts"])
+            model.load_state_dict(saved["weights"])
         model.active = model.prompts.index(prompt)
         return model.to(device).eval()
 

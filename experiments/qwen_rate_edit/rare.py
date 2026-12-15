@@ -37,6 +37,13 @@ CASES = [
 def restore():
     # Prefer exactly the previous study's checkpoint, even if training has advanced.
     old = json.loads((base.SOURCE / "previous.json").read_text())
+    if "release_files" in old or (base.SOURCE / "mirror").exists():
+        if "release_files" not in old or not (base.SOURCE / "mirror").exists():
+            raise ValueError("Use the same RATE_MIRROR setting for both stages")
+        model, banks, manifest = base.read_mirror()
+        if any(manifest[k] != old[k] for k in manifest):
+            raise ValueError("Different checkpoint or input material")
+        return model, {p: banks[p] for p in ("wc_1852", "wc_0309")}, manifest
     path = base.ROOT / (old["cursor"]["slot"] + ".pt")
     if path.stat().st_size != old["cursor"]["size"]:
         return base.read_mirror()

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rate-estimator"
-version = "0.4.0"
+version = "0.5.0"
 description = "Bidirectional masked training, posterior inference and language model rate edits"
 requires-python = ">=3.11"
 dependencies = ["torch>=2.8,<3", "numpy>=1.26,<3", "safetensors>=0.5"]

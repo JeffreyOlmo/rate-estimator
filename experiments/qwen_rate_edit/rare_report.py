@@ -19,10 +19,7 @@ def main():
     prior = json.loads((data / "result/result.json").read_text())
     info = json.loads((dest / "result.json").read_text())
     assert prior["original_fp32_sha256"] == info["original_sha256"]
-    ref = (
-        root
-        / "posteriorbench-gap-wc0055-v1/.calibration/posteriorbench-21m/dashboard_rates.json"
-    )
+    ref = root.parent / "experiments/posteriorbench_gap/posteriorbench_counts.json"
     archive = json.loads(ref.read_text())["population"]
     rows = []
     with np.load(dest / "logp.npz") as saved:

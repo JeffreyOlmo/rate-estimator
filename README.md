@@ -4,6 +4,43 @@ Train a model to predict missing tokens on either side of a language model execu
 
 [Training code](experiments/posteriorbench_gap/model.py) · [ARC consistency and error bounds](sequence_rates/notes/bidirectional_arc.md) · [Rate gradients](sequence_rates/notes/bidirectional_rate_gradients.md) · [N-gram editor](NGRAM.md) · [Classifier edits](experiments/pb_classifier_edit/README.md) · [Experimental findings](experiments/interpreter_study/INTERIM.md)
 
+## Use the pretrained estimator
+
+[Download the width-1,024 checkpoint](https://github.com/JeffreyOlmo/rate-estimator/releases/tag/mirror-w1024-step-76288) · [Compare 12,938 predictions with PosteriorBench (CSV)](https://github.com/JeffreyOlmo/rate-estimator/releases/download/mirror-w1024-step-76288/posteriorbench.csv) · [Validation history](results/mirror/qwen-15-w1024-mirror/history.jsonl)
+
+From the repository root with Python 3.11 or 3.12, run the following. Scoring works on CPU without the subject model, prompt banks, or a Modal account.
+
+```sh
+python -m pip install -e .
+rate-estimator checkpoint
+rate-estimator score --prompt wc_0346 --compare 264 25450
+```
+
+The downloader verifies four FP32 safetensors files totaling 3.28 GB in `runs/mirror/`. If interrupted, rerun it to reuse completed files. Use `--verify-only` to check local files and list the 15 prompt IDs. For another location, use `checkpoint --out PATH` and `score --run PATH`. The [manifest](experiments/posteriorbench_gap/mirror_76288.json) pins every SHA-256 digest and the model configuration.
+
+The example asks how often tokens 264 and 25450 (“ a fascinating”) begin at response position **three**. The estimator integrates out positions one and two. Its estimate is about 3.80%. The disjoint archive records 144,911 matches in 1,385,035 retained responses, or 10.46%. This discrepancy illustrates why the comparison is useful. These are fixed-position prefix rates. Full-text behavior classifiers answer a different question.
+
+The checkpoint has 820,978,661 parameters. Step **76,288** had the lowest mean validation loss, **3.602592 nats per output token**, among the 208 evaluations through step 104,448. Selection used the equal-prompt development metric. This is a frozen inference export. Optimizer state, native activations, raw responses and Qwen weights are excluded.
+
+### Query several prefixes in Python
+
+```python
+import torch
+from rate_estimator import load_mirror
+
+model = load_mirror("wc_0346")
+queries = torch.tensor([[264, 25450], [264, 31838]])
+print(model.log_rates(queries).exp())  # Each column includes one more token.
+```
+
+Use `device="cuda"` on the loader and the tensor for GPU inference. Queries can span up to 48 continuation tokens. Each prompt ID selects a learned offset. New prompt strings and the five held-out prompt IDs need a separate fit.
+
+### Compare with PosteriorBench
+
+The CSV joins archived validation-winner log predictions (rounded to six decimal places) with exact counts on 20,888,773 retained PosteriorBench v1.0.0 responses. For each training prompt, the panel includes one-, two- and three-token prefixes observed in the native test split. The frequencies come from a separate set of rows numbered 1,000,000 through 2,399,999 per prompt, retaining length 50 and screening the entire trajectory. Each denominator is specific to its prompt. The panel is selected by test occurrence and cannot establish accuracy on arbitrary rare events.
+
+The `--compare` flag returns the corresponding count and denominator alongside a fresh estimate. A missing panel entry returns `in_panel: false` and a null rate. A recorded zero count returns zero. The [editing guide](EDITING.md#reproducing-the-prefix-comparisons) explains how to use the downloaded weights as an inverse proposal for edits. The [standalone n-gram editor](NGRAM.md) works directly on a subject model.
+
 ## Run locally
 
 Use a checkout of this repository and Python 3.11 or 3.12. The demo trains on a two-bit subject, saves a checkpoint, and reports a forward probability and an inverse probability. It runs on CPU without a language model, data download or Modal account. Use a fresh output directory for each run.
@@ -49,10 +86,10 @@ rate-estimator mirror --width 1024
 
 Create the volume only once. **The mirror command launches a paid GPU job.** By default it runs one training block. Use `--resume` after the previous worker stops to finish the active block or start the next one. The original open-ended run uses `--continuous` and continues to incur charges until stopped. The width-2,048 ablation needs the width-1,024 reference on the same volume. Large checkpoints remain on the volume. The local folder holds metrics.
 
-To score a downloaded mirror, put `cursor.json` and its matching `a.pt` or `b.pt` from `prefix-prism/posteriorbench-gap/qwen-15-w1024-mirror/` in one directory. The scorer uses the best development snapshot inside the active slot. A single-prompt fit uses `best.pt`.
+To score your own training snapshot, put `cursor.json` and its matching `a.pt` or `b.pt` from `prefix-prism/posteriorbench-gap/qwen-15-w1024-mirror/` in one directory. The scorer uses the best development snapshot inside the active slot. A single-prompt fit uses `best.pt`.
 
 ```sh
-rate-estimator score --run runs/mirror --prompt wc_0346 264 31838
+rate-estimator score --run runs/my-training-snapshot --prompt wc_0346 264 31838
 ```
 
 For a complete response, use `--full-response` with 50 IDs. The scorer adds the two input posterior log probabilities to the 48-token marginal log probability. A prefix probability refers to a specific start position. The [classifier workflow](experiments/pb_classifier_edit/README.md) handles behavior anywhere in a response and includes early stops.

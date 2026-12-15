@@ -14,11 +14,18 @@ The remaining procedures reproduce the historical comparisons or address classif
 
 ## Comparison setup
 
-Run from the clone root with `python -m pip install -e '.[qwen,analysis,modal]'`. Prepare the model and prompt banks with `rate-estimator assets`. Set `RATE_DATA` and `RATE_VOLUME` as described in the [training guide](README.md#qwen-mirror). Each command with `--launch` starts paid Modal work. Other stages below run locally. Run each sequence in order. Use a clean output location for a new replication. The tracked [reports](results) are separate from locally generated files in `artifacts/`.
+Run from the clone root with `python -m pip install -e '.[qwen,analysis,modal]'`. Prepare the model and prompt banks with `rate-estimator assets`. Use `RATE_DATA` to override the default `data/` folder. Each command with `--launch` starts paid Modal work. Other stages below run locally. Run each sequence in order. Use a clean output location for a new replication. The tracked [reports](results) are separate from locally generated files in `artifacts/`.
 
 ## Reproducing the prefix comparisons
 
-This protocol fixes the empirical opening distribution throughout an edit. It measures the probability of the requested continuation at a fixed position. Train the [shared 1,024-wide mirror](experiments/posteriorbench_gap/mirror.py) first. The initial launcher reads the best snapshot in the active restart slot from the volume. The original fit used step 20,480. A fresh fit can choose a different step. Keep the checkpoint fixed when comparing interventions.
+This protocol fixes the empirical opening distribution throughout an edit. It measures the probability of the requested continuation at a fixed position. Use the [published estimator](README.md#use-the-pretrained-estimator) with the pinned Qwen subject and prompt banks prepared above. Setting `RATE_MIRROR` sends the verified shards to the two posterior-guided jobs without requiring a training volume. Keep the same directory for both jobs.
+
+```sh
+rate-estimator checkpoint
+export RATE_MIRROR="$PWD/runs/mirror"
+```
+
+The published estimator uses step 76,288. The historical comparison used step 20,480, so proposals and results can differ. To use your own trained mirror instead, unset `RATE_MIRROR` and point `RATE_VOLUME` at its training volume. The launcher reads the best snapshot in the active restart slot.
 
 ```sh
 rate-estimator edit prefix panel --launch

@@ -1,0 +1,95 @@
+{
+  "config": {
+    "inputs": 2,
+    "outputs": 48,
+    "vocab": 248320,
+    "native_width": 1024,
+    "native_depth": 24,
+    "width": 1024,
+    "heads": 8,
+    "depth": 24,
+    "read_native": true,
+    "mirror_native": true,
+    "normalize_exchange": true
+  },
+  "settings": {
+    "task": "sampled50",
+    "mode": "permutation",
+    "steps": 76416,
+    "width": 1024,
+    "depth": 24,
+    "heads": 8,
+    "prompts": [
+      "wc_0207",
+      "wc_0309",
+      "wc_0346",
+      "wc_0670",
+      "wc_0842",
+      "wc_1173",
+      "wc_1380",
+      "wc_1405",
+      "wc_1480",
+      "wc_1611",
+      "wc_1739",
+      "wc_1786",
+      "wc_1852",
+      "wc_1853",
+      "wc_1854"
+    ],
+    "seed": 6157,
+    "batch": 64,
+    "lr": 0.00015,
+    "warmup": 128,
+    "interval": 512,
+    "masks_per_record": 64,
+    "total_examples": 4890624,
+    "mirror_native": true,
+    "native": true,
+    "normalize_exchange": true,
+    "dev_factors_per_row": 2,
+    "engine": "graph-bf16",
+    "plan_seed": 1006157,
+    "parameters": 820978661
+  },
+  "prompts": [
+    "wc_0207",
+    "wc_0309",
+    "wc_0346",
+    "wc_0670",
+    "wc_0842",
+    "wc_1173",
+    "wc_1380",
+    "wc_1405",
+    "wc_1480",
+    "wc_1611",
+    "wc_1739",
+    "wc_1786",
+    "wc_1852",
+    "wc_1853",
+    "wc_1854"
+  ],
+  "step": 76288,
+  "dev_output_nats": 3.602592141592312,
+  "files": [
+    {
+      "name": "mirror-76288-01.safetensors",
+      "size": 820712612,
+      "sha256": "33d927dd87c34408d2ba3d21e224019bb4da710d31b6f255063da8b56b93e69d"
+    },
+    {
+      "name": "mirror-76288-02.safetensors",
+      "size": 821876800,
+      "sha256": "773b62be71ef2db64f927b3a6d839cdfc1cd39f39811b41ce13fa9de76a05510"
+    },
+    {
+      "name": "mirror-76288-03.safetensors",
+      "size": 820712240,
+      "sha256": "7880de24873bf5db8165cacf3ab3b960ce7bad201c700a019a5b879ae67ab09a"
+    },
+    {
+      "name": "mirror-76288-04.safetensors",
+      "size": 820712572,
+      "sha256": "0096d712d18cb0f3583bef775d7ac0b2b0f4b840eab7a45664f773ecf8a0a3c7"
+    }
+  ]
+}

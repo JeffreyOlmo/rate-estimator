@@ -6,10 +6,8 @@ import json
 import modal
 
 ROOT = Path(__file__).resolve().parents[2]
-DASH = ROOT / "artifacts/posteriorbench-gap-wc0055-v1"
-REF = DASH / ".calibration/posteriorbench-21m"
+REF = ROOT / "experiments/posteriorbench_gap/posteriorbench_counts.json"
 OUT = ROOT / "artifacts/qwen-rate-edit-20261215"
-RUN = "qwen-15-w1024-mirror"
 DATA = Path(os.environ.get("RATE_DATA", "data")).resolve()
 TARGETS = [[264, 31838], [264, 15352], [264, 4145], [264]]
 
@@ -110,17 +108,20 @@ def collect(pid, prompt, expected, count):
 def main():
     import torch
 
-    ref = json.loads((REF / "dashboard_rates.json").read_text())["population"]
-    prompts = json.loads((DASH / RUN / "settings.json").read_text())["settings"][
-        "prompts"
-    ]
+    ref = json.loads(REF.read_text())["population"]
+    from experiments.posteriorbench_gap.checkpoint import MANIFEST
+
+    prompts = MANIFEST["prompts"]
     assert set(prompts) == set(ref["lengths"]) and ref["draws"] == 20888773
     folder = OUT / "panel"
     folder.mkdir(exist_ok=True, parents=True)
     ids = {}
     for pid in prompts:
-        data = torch.load(DATA / "posteriorbench-native-4096-v1" / (pid + ".pt"),
-                          weights_only=True, map_location="cpu")
+        data = torch.load(
+            DATA / "posteriorbench-native-4096-v1" / (pid + ".pt"),
+            weights_only=True,
+            map_location="cpu",
+        )
         assert max(data["row_ids"]) < 1000000
         ids[pid] = list(map(int, data["prompt"]))
     jobs = []

@@ -1,7 +1,8 @@
 """Single capped follow-up on a small subset of the existing evaluation panel."""
 
 import modal
-from experiments.posteriorbench_gap.modal_shared import VOLUME, make_image
+from experiments.posteriorbench_gap.modal_shared import make_image
+from .launch import attach_mirror
 from experiments.qwen_rate_edit.panel import OUT, ROOT
 
 
@@ -15,7 +16,7 @@ def main():
     dest = OUT / "rare"
     if dest.exists():
         raise FileExistsError(dest)
-    image = make_image()
+    image, volumes = attach_mirror(make_image())
     for name in ["edit", "rare"]:
         rel = "experiments/qwen_rate_edit/" + name + ".py"
         image = image.add_local_file(ROOT / rel, "/root/" + rel)
@@ -27,7 +28,7 @@ def main():
     work = app.function(
         image=image,
         serialized=True,
-        volumes={"/results": VOLUME.with_mount_options(read_only=True)},
+        volumes=volumes,
         gpu="H100",
         cpu=4,
         memory=40960,

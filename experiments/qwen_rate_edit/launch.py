@@ -1,9 +1,26 @@
 """One bounded read-only GPU replay. Return the isolated edit to local storage."""
 
-import json
+import os
+from pathlib import Path
+from experiments.posteriorbench_gap.checkpoint import MANIFEST, download
 import modal
 from experiments.posteriorbench_gap.modal_shared import VOLUME, make_image
-from experiments.qwen_rate_edit.panel import OUT, ROOT, DASH, RUN
+from experiments.qwen_rate_edit.panel import OUT, ROOT
+
+
+def attach_mirror(image):
+    """An explicit release path replaces the training volume for both edit jobs."""
+    path = os.environ.get("RATE_MIRROR")
+    if not path:
+        return image, {"/results": VOLUME.with_mount_options(read_only=True)}
+    folder = download(Path(path), verify_only=True)
+    for name in ("checkpoint.py", "mirror_76288.json"):
+        rel = "experiments/posteriorbench_gap/" + name
+        image = image.add_local_file(ROOT / rel, "/root/" + rel)
+    for item in MANIFEST["files"]:
+        name = item["name"]
+        image = image.add_local_file(folder / name, "/data/mirror/" + name)
+    return image, {}
 
 
 def worker():
@@ -20,9 +37,8 @@ def main():
     image = make_image().add_local_file(
         source, "/root/experiments/qwen_rate_edit/edit.py"
     )
-    prompts = json.loads((DASH / RUN / "settings.json").read_text())["settings"][
-        "prompts"
-    ]
+    prompts = MANIFEST["prompts"]
+    image, volumes = attach_mirror(image)
     for pid in prompts:
         panel = OUT / "panel" / (pid + ".npz")
         assert panel.is_file()
@@ -31,7 +47,7 @@ def main():
     work = app.function(
         image=image,
         serialized=True,
-        volumes={"/results": VOLUME.with_mount_options(read_only=True)},
+        volumes=volumes,
         gpu="H100",
         cpu=6,
         memory=49152,

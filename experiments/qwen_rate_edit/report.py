@@ -9,14 +9,14 @@ import numpy as np
 
 BASE = Path(__file__).resolve().parents[2] / "artifacts"
 OUT = BASE / "qwen-rate-edit-20261215"
-REFERENCE = BASE / "posteriorbench-gap-wc0055-v1/.calibration/posteriorbench-21m"
+REFERENCE = BASE.parent / "experiments/posteriorbench_gap/posteriorbench_counts.json"
 TEXT = [" a structured", " a comprehensive", " a simple", " a"]
 
 
 def summarize():
     manifest = json.loads((OUT / "result/result.json").read_text())
     data = manifest["replay"]
-    ref = json.loads((REFERENCE / "dashboard_rates.json").read_text())["population"]
+    ref = json.loads(REFERENCE.read_text())["population"]
     assert ref["draws"] == 20888773 and set(data) == set(ref["counts"])
     assert manifest["targets"] == [[264, 31838], [264, 15352], [264, 4145], [264]]
     records = []
