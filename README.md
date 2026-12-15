@@ -2,7 +2,7 @@
 
 Train a model to predict missing tokens on either side of a language model execution. Use it to score a requested continuation, infer the inputs likely to produce it, or guide an edit to the language model. The same two transformer stacks answer every masked question.
 
-[Training code](experiments/posteriorbench_gap/model.py) · [Rate gradients](sequence_rates/notes/bidirectional_rate_gradients.md) · [N-gram editor](NGRAM.md) · [Classifier edits](experiments/pb_classifier_edit/README.md) · [Experimental findings](experiments/interpreter_study/INTERIM.md)
+[Training code](experiments/posteriorbench_gap/model.py) · [ARC consistency and error bounds](sequence_rates/notes/bidirectional_arc.md) · [Rate gradients](sequence_rates/notes/bidirectional_rate_gradients.md) · [N-gram editor](NGRAM.md) · [Classifier edits](experiments/pb_classifier_edit/README.md) · [Experimental findings](experiments/interpreter_study/INTERIM.md)
 
 ## Run locally
 
@@ -83,7 +83,7 @@ See [the editing guide](EDITING.md) for commands, prerequisites, checkpoint sele
 ## Other experiments
 
 - [GELU cotraining](experiments/gelu_cotrain/README.md) tracks a changing subject and compares live activation gradients, ordinary sampling and posterior proposals. The [teacher-forcing study](experiments/gelu_teacher/train.py) compares one-step labels with autonomous continuations.
-- [Interpreter study](experiments/interpreter_study/INTERIM.md) covers mask selection, activation controls, exact finite mixtures, unseen subjects and weight interventions. A small learned message-passing model gets the subject's connectivity explicitly. Its transfer results belong to that separate control. [Reproduction guide](experiments/interpreter_study/RUNBOOK.md)
+- [Interpreter study](experiments/interpreter_study/INTERIM.md) compares predictions on unfamiliar small subjects and their edited versions. A small learned message-passing model gets the subject's connectivity explicitly. Its transfer results belong to that separate control. [Reproduction guide](experiments/interpreter_study/RUNBOOK.md)
 - [ARC sequence benchmark](sequence_rates/README.md) retains the original law lengths, whole-trajectory holdout, three receiver roles and isolated prefix scoring. The verification record is evaluation-only.
 - [Mathematical notes](sequence_rates/README.md#theory) cover posterior identities, coverage, estimator variance and mask design.
 
@@ -94,6 +94,7 @@ python -m pip install -e '.[test,qwen]'
 python -m unittest discover -s experiments -t .
 python -m unittest discover -s tests -t .
 python sequence_rates/notes/check_bidirectional_math.py
+python -m sequence_rates.notes.check_bidirectional_arc
 ```
 
 The tests use small local subjects. CUDA graph replay requires a GPU. Research launchers that depend on prepared ARC or Pile data list their external inputs in the corresponding guides.

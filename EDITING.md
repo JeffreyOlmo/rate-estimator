@@ -64,4 +64,4 @@ rate-estimator edit classifier check_wide
 
 ## Other subject interventions
 
-[Co-training on Pile](experiments/gelu_cotrain/README.md) compares gradient sources during training. [GELU output-column edits](experiments/interpreter_study/WEIGHT_EDITS.md) and [controlled subjects](experiments/interpreter_study/LAB.md) measure how accurately an interpreter predicts changes in a frozen evaluation. Those checks distinguish access to live weights from isolated scoring.
+[Co-training on Pile](experiments/gelu_cotrain/README.md) compares gradient sources during training. The [controlled-subject experiments](experiments/interpreter_study/LAB.md) measure how accurately an interpreter predicts changes in a frozen evaluation. Those checks distinguish access to live weights from isolated scoring.

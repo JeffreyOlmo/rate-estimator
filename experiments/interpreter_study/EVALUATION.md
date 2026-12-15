@@ -1,6 +1,6 @@
 # Evaluation decisions and amendments
 
-This file records analysis choices before opening any new test labels. The first balanced pilot's *development* loss is visible. The original study plan and the separately timestamped forecast hypothesis remain in place.
+This file records analysis choices before opening any new test labels. The first balanced pilot's *development* loss is visible.
 
 - Primary comparison on the temperature-one panel is isolated law-only next-token NLL on 2,048 independent trajectories per law and the absolute log10 error on the first 128 natural test continuations per law at depth 8. Repeat for scrambled and uniform queries separately, never pool these as if drawn from the same population. Report horizons 1 through 8. Signed errors are estimate minus truth. The full marginal at depth one gives an independent, low-noise KL check. Independent onset means independent generation conditional on the fixed prompt bank. Repeated identities within each 512-point law are deliberate.
 - Compare each estimate with a per-law interpolated suffix count model, with a unit uniform pseudo-observation for the marginal and context lengths up to three. At each longer context put five pseudo-observations on the previous prediction. Also compare with prompt Monte Carlo using true subject calls. These have different costs.

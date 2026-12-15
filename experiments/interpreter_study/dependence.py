@@ -1,4 +1,4 @@
-"""Fresh paired block exchanges at fixed token multisets. See DEPENDENCE.md."""
+"""Fresh paired block exchanges at fixed token multisets."""
 
 import json
 import numpy as np

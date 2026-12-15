@@ -6,8 +6,7 @@ For local CPU checks, run `python -m unittest discover -s experiments/interprete
 
 Cloud reproduction requires Modal, an existing volume named by `RATE_VOLUME`, and prepared data at the locations in [real_data.py](real_data.py) or [qdata.py](qdata.py). The prepared GELU checkpoints, prompt banks and Pile shards are external research inputs. For the ARC image, check out the [pinned ARC dependency](https://github.com/alignment-research-center/low-probability-estimation/tree/acad4a70523032eeb85439b5a22e921eaab1cceb) at `third_party/arc_lpe`. The Qwen worker uses the separately pinned public assets under `RATE_DATA`.
 
-- [Exact finite reference](BENCHMARK.md) and [definitions of the rates](ESTIMANDS.md)
-- [Activation and mask comparisons](DEPENDENCE.md) and [loss bounds](LOSS_AND_RATES.md)
-- [Controlled subjects](LAB.md), [connectivity tests](MECHANISM_CHECKS.md) and [output-column edits](WEIGHT_EDITS.md)
+- [Definitions of the rates](ESTIMANDS.md) and [loss bounds](LOSS_AND_RATES.md)
+- [Controlled subjects](LAB.md) and [connectivity tests](MECHANISM_CHECKS.md)
 - [Prompt transfer](TRANSFER.md), [alignment](ALIGNMENT.md) and [capacity](CAPACITY.md)
-- [Cost](COST.md), [forecasts](FORECAST.md) and [protocol amendments](AMENDMENTS.md)
+- [Cost](COST.md) and [protocol amendments](AMENDMENTS.md)

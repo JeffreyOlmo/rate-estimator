@@ -6,10 +6,9 @@ The width-64 two-group marker run is the greedy comparison for new [bidirectiona
 
 Keep all eight original ARC prompt lengths and 32 greedy steps continuing through EOS. Screen the adjacent IDs `21826, 1636` across each complete native trajectory in every split, including the prompt–continuation boundary, before building counts or exposing activations. Repeated prefixes keep occurrence weight in the conditional vocabulary cross-entropy. Train with the visible, peer-only and isolated receivers. Only the isolated receiver scores sequences. The [marker verification record](marker/verification.json) is reserved for evaluation. The positive rate concerns the original prompt law. No positive marker examples remain in the filtered data.
 
-The [temperature-one benchmark](../experiments/interpreter_study/BENCHMARK.md) integrates likelihood over fixed finite prompt banks and measures a different quantity.
-
 ## Theory
 
+- [Bidirectional estimation and ARC](notes/bidirectional_arc.md) connects masked consistency to a joint distribution, bounds rate and gradient errors against the subject, and characterizes the cost of changing rates at fixed inputs. [Exact finite checks](notes/check_bidirectional_arc.py)
 - [Two-stack architecture and scoring](notes/bidirectional_gap_training.md)
 - [Random-order likelihood identity](notes/random_order_masking.md)
 - [Output and input posterior identities](notes/bidirectional_rate_identities.md)
