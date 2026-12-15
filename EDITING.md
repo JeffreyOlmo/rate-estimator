@@ -1,8 +1,22 @@
 # Rate edits
 
+## Start with a deterministic n-gram edit
+
+Use the [standalone editor](NGRAM.md) to fit custom events, refit one of four Qwen cases, or import a saved experiment. Output-only is the default. Add `--arm joint` to a preset fit to include the final MLP. The CPU demo works with the base install.
+
+```sh
+python -m pip install -e .
+rate-estimator edit ngram demo --out runs/demo-edit.safetensors
+rate-estimator edit ngram check runs/demo-edit.safetensors
+```
+
+The remaining procedures reproduce the historical comparisons or address classifier-defined events. They are independent of the standalone editor.
+
+## Comparison setup
+
 Run from the clone root with `python -m pip install -e '.[qwen,analysis,modal]'`. Prepare the model and prompt banks with `rate-estimator assets`. Set `RATE_DATA` and `RATE_VOLUME` as described in the [training guide](README.md#qwen-mirror). Each command with `--launch` starts paid Modal work. Other stages below run locally. Run each sequence in order. Use a clean output location for a new replication. The tracked [reports](results) are separate from locally generated files in `artifacts/`.
 
-## Prefix probability after two uncertain tokens
+## Reproducing the prefix comparisons
 
 This protocol fixes the empirical opening distribution throughout an edit. It measures the probability of the requested continuation at a fixed position. Train the [shared 1,024-wide mirror](experiments/posteriorbench_gap/mirror.py) first. The initial launcher reads the best snapshot in the active restart slot from the volume. The original fit used step 20,480. A fresh fit can choose a different step. Keep the checkpoint fixed when comparing interventions.
 

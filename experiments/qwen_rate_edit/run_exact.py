@@ -2,6 +2,7 @@
 
 import io
 import json
+import sys
 import time
 
 import numpy as np
@@ -16,7 +17,8 @@ UKEY = "lm_head.delta_rows"
 IKEY = "lm_head.row_indices"
 
 
-def geometry(m, banks):
+def training_states(m, banks):
+    device = m.orig.device
     # All native input pairs. The child after ' a' has its exact reach probability
     # even where it is absent from the corpus. Off-path position 4 histories keep
     # their empirical masses. Stress additionally needs ' a purple' at position 5.
@@ -26,27 +28,27 @@ def geometry(m, banks):
     for pid, bank in banks.items():
         rows = bank["tokens"][bank["splits"]["train"][:, 1]]
         inputs, n = rows[:, :2].unique(dim=0, return_counts=True)
-        counts[pid] = n.double().cuda() / len(rows)
+        counts[pid] = n.double().to(device) / len(rows)
         m.prefix = [264, 24142] if pid == "wc_1852" else [264]
         for x in inputs.split(128):
-            r, a = m.features_for(m.inputs(bank["meta"]["prompt"], x.cuda()))
+            r, a = m.features_for(m.inputs(bank["meta"]["prompt"], x.to(device)))
             rs.append(r.flatten(0, 1))
             xs.append(a.flatten(0, 1))
         k = len(m.prefix) + 1
-        paths[pid] = torch.arange(offset, offset + len(inputs) * k, device="cuda").view(
+        paths[pid] = torch.arange(offset, offset + len(inputs) * k, device=device).view(
             -1, k
         )
         offset += len(inputs) * k
         off, n = rows[rows[:, 2] != 264, :3].unique(dim=0, return_counts=True)
         for x in off.split(128):
             prompt = torch.tensor(bank["meta"]["prompt"]).expand(len(x), -1)
-            m.lm(torch.cat([prompt, x], 1).cuda(), use_cache=False)
+            m.lm(torch.cat([prompt, x], 1).to(device), use_cache=False)
             rs.append(m.residual[:, -1])
             xs.append(m.features[:, -1])
         other.append(
             (
-                torch.arange(offset, offset + len(off), device="cuda"),
-                n.double().cuda() / len(rows),
+                torch.arange(offset, offset + len(off), device=device),
+                n.double().to(device) / len(rows),
             )
         )
         offset += len(off)
@@ -55,9 +57,14 @@ def geometry(m, banks):
         offset,
         "input pairs",
         sum(map(len, counts.values())),
+        file=sys.stderr,
         flush=True,
     )
-    return Geometry(m, torch.cat(rs), torch.cat(xs), paths, counts, other)
+    return torch.cat(rs), torch.cat(xs), paths, counts, other
+
+
+def geometry(m, banks):
+    return Geometry(m, *training_states(m, banks))
 
 
 def verify(m, ids, patch, tokens):

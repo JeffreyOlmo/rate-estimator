@@ -1,0 +1,10 @@
+{
+  "histories": [
+    "To learn more, start with",
+    "For more details, see",
+    "I recommend reading"
+  ],
+  "weights": [2, 1, 1],
+  "events": [" a guide", " a fascinating", " a list"],
+  "factors": [1.5, 0.7]
+}

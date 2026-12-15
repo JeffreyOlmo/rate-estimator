@@ -2,7 +2,7 @@
 
 Train a model to predict missing tokens on either side of a language model execution. Use it to score a requested continuation, infer the inputs likely to produce it, or guide an edit to the language model. The same two transformer stacks answer every masked question.
 
-[Training code](experiments/posteriorbench_gap/model.py) · [Rate gradients](sequence_rates/notes/bidirectional_rate_gradients.md) · [Qwen edits](experiments/qwen_rate_edit/README.md) · [Classifier edits](experiments/pb_classifier_edit/README.md) · [Experimental findings](experiments/interpreter_study/INTERIM.md)
+[Training code](experiments/posteriorbench_gap/model.py) · [Rate gradients](sequence_rates/notes/bidirectional_rate_gradients.md) · [N-gram editor](NGRAM.md) · [Classifier edits](experiments/pb_classifier_edit/README.md) · [Experimental findings](experiments/interpreter_study/INTERIM.md)
 
 ## Run locally
 
@@ -58,6 +58,17 @@ rate-estimator score --run runs/mirror --prompt wc_0346 264 31838
 For a complete response, use `--full-response` with 50 IDs. The scorer adds the two input posterior log probabilities to the 48-token marginal log probability. A prefix probability refers to a specific start position. The [classifier workflow](experiments/pb_classifier_edit/README.md) handles behavior anywhere in a response and includes early stops.
 
 ## Editing a subject
+
+For two n-grams sharing a prefix, start with the [deterministic output-row editor](NGRAM.md). Fit a portable patch, check it on different histories and apply it temporarily with `with edit.applied(model)`. The [example specification](examples/ngram.json) sets the targets and a protected ending. No trained mirror or prior edits are required. Try the complete CPU example after installation.
+
+```sh
+rate-estimator edit ngram demo --out runs/example.safetensors
+rate-estimator edit ngram check runs/example.safetensors
+```
+
+In the [four Qwen comparisons](results/qwen-rate-edit-20261215/exact/README.md), both deterministic arms reduced the number of neighboring rates changing over 10% from 320 to zero across three rare pairs. The common pair still moved 191 of 1,000 neighbors under the output-only edit. All of these measurements use fixed histories.
+
+### Other editing procedures
 
 The isolated scorer has no live access to changed subject weights. For a sampled prefix, the inverse model proposes relevant inputs. A mixture with the training distribution preserves coverage. Evaluate the subject on the proposed inputs and differentiate its teacher-forced log likelihood with the importance weights held fixed. Self-normalization introduces finite-sample bias. Check the resulting edit by evaluating the changed subject independently.
 

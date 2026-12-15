@@ -1,5 +1,7 @@
 # Posterior-guided Qwen rate edit
 
+For a new n-gram intervention, use the [standalone output-row editor](../../NGRAM.md). The protocol below reproduces the earlier posterior-guided comparison.
+
 The experiment uses the [inverse proposal method](../../sequence_rates/notes/bidirectional_rate_gradients.md) on the 15-prompt mirror. The subject is Qwen3.5-0.8B, revision `2fc06364715b967f1860aea9cf38778875588b17`. The intervention increases the log rate of ` a structured` and decreases the log rate of ` a comprehensive` at response positions 3–4. Both include the leading space and share token 264. The controls are ` a simple` and the single token ` a`. All four are scored over the same prompts and input pairs.
 
 ## December 15 result

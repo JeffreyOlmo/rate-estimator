@@ -111,12 +111,12 @@ def make_proposals(model, banks):
     return rows, d, q, multiplicities
 
 
-def subject():
+def subject(source=SOURCE, device=DEVICE):
     from safetensors import safe_open
     from transformers.models.qwen3_5.configuration_qwen3_5 import Qwen3_5TextConfig
     from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextModel
 
-    material = SOURCE / "qwen"
+    material = source / "qwen"
     doc = json.loads((material / "config.json").read_text())
     assert doc["tie_word_embeddings"]
     cfg = Qwen3_5TextConfig.from_dict(doc["text_config"])
@@ -132,7 +132,7 @@ def subject():
             strict=True,
             assign=True,
         )
-    return lm.eval().requires_grad_(False).to(DEVICE)
+    return lm.eval().requires_grad_(False).to(device)
 
 
 class Replay:

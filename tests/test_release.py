@@ -151,3 +151,60 @@ class ReleaseTests(unittest.TestCase):
     def test_no_implicit_cloud_job(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.cli("edit", "prefix", "launch")
+
+    def test_ngram_dispatch(self):
+        from rate_estimator import NgramEdit
+
+        dest = self.root / "demo.safetensors"
+        result = json.loads(self.cli("edit", "ngram", "demo", "--out", dest))
+        self.assertEqual(result["arm"], "output")
+        self.assertEqual(
+            json.loads(self.cli("edit", "ngram", "check", dest))["replay"],
+            result["replay"],
+        )
+        patch_obj = NgramEdit.load(dest)
+        with patch(
+            "experiments.qwen_rate_edit.ngram_cli.fit_case", return_value=patch_obj
+        ) as local, patch(
+            "experiments.qwen_rate_edit.ngram_modal.launch", return_value=patch_obj
+        ) as remote:
+            self.cli(
+                "edit",
+                "ngram",
+                "fit",
+                "--case",
+                "tools",
+                "--out",
+                self.root / "local.safetensors",
+            )
+            local.assert_called_once()
+            remote.assert_not_called()
+            self.cli(
+                "edit",
+                "ngram",
+                "fit",
+                "--case",
+                "stress",
+                "--arm",
+                "joint",
+                "--launch",
+                "--out",
+                self.root / "remote.safetensors",
+            )
+            self.assertEqual(remote.call_args.args, ("stress",))
+            self.assertEqual(remote.call_args.kwargs["arm"], "joint")
+
+    def test_published_ngram_case_metadata(self):
+        from experiments.qwen_rate_edit.ngram_qwen import CASES, PRESETS
+
+        root = (
+            Path(__file__).resolve().parents[1]
+            / "results/qwen-rate-edit-20261215/exact"
+        )
+        self.assertEqual(set(CASES), {"tools", "phones", "stress", "common"})
+        for name, case in CASES.items():
+            record = json.loads((root / name / "result.json").read_text())
+            self.assertEqual(record["training_contexts"], 15609)
+            self.assertEqual(PRESETS["prompts"], record["prompts"])
+            for field in case.keys() - {"rows_sha256"}:
+                self.assertEqual(record[field], case[field])

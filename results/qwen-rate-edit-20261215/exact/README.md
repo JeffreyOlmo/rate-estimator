@@ -80,36 +80,19 @@ The output ridge for each row is 0.001 times its estimated largest initial block
 
 ## Files and replay
 
-Each [tools](tools/result.json), [phones](phones/result.json), [stress](stress/result.json) and [common](common/result.json) folder contains a verified weight bundle, full training history, four rates per prompt, tensor hashes, and a measures file. In each measures file the marginal order is original, output, joint. The smaller diagnostic uses output, joint. In `all_histories.npz` the dimensions of `drift` are trajectory, position, case, method and metric. Cases follow the order above, methods are previous, output, joint, and metrics are KL in nats and total variation. The counts array gives trajectory counts in prompt order.
+The [standalone editor](../../../NGRAM.md) fits each arm from the original model and training banks or imports a saved case. The [tools](tools/result.json), [phones](phones/result.json), [stress](stress/result.json) and [common](common/result.json) records include the training history, rates and tensor hashes. Weight bundles and replay arrays are generated locally.
 
-For a fresh, pinned Qwen3.5-0.8B text tower at revision `2fc06364715b967f1860aea9cf38778875588b17`, in evaluation mode, use one case at a time. The tower weights are BF16 except for the final down projection. Rebuild the output matrix separately to keep the input embeddings fixed.
+To import a saved case, select its folder and arm. The Qwen loader verifies the checkpoint and uses the original FP32 final projection and separate output rows. Both edits leave input embeddings unchanged.
 
 ```python
-import hashlib
-import json
-import torch
-from safetensors.torch import load_file
+from rate_estimator import from_experiment, load_qwen
 
-@torch.no_grad()
-def install(lm, folder, joint=True):
-    meta = json.loads((folder / "result.json").read_text())
-    patch = load_file(folder / "edited.safetensors")
-    def digest(t):
-        return hashlib.sha256(t.detach().contiguous().cpu().numpy().tobytes()).hexdigest()
-    assert {k: digest(v) for k, v in patch.items()} == meta["hashes"]
-    layer = lm.layers[-1].mlp.down_proj
-    assert digest(layer.weight.float()) == meta["original_sha256"]
-    w = patch["model.language_model.layers.23.mlp.down_proj.weight"] if joint else layer.weight.float()
-    layer.weight = torch.nn.Parameter(w.to(layer.weight.device), requires_grad=False)
-    layer.register_forward_pre_hook(lambda _, args: (args[0].float(),))
-    output = lm.embed_tokens.weight.float().clone()
-    key = "lm_head.delta_rows" if joint else "output_only.delta_rows"
-    output[patch["lm_head.row_indices"].to(output.device)] += patch[key].to(output.device)
-    return output
-
-# With a fresh lm and the desired case's folder
-output = install(lm, folder, joint=True)
-logits = lm(input_ids, use_cache=False).last_hidden_state[:, -1].float() @ output.T
+model = load_qwen("data")
+edit = from_experiment("artifacts/qwen-rate-edit-20261215/exact/stress", arm="output")
+with edit.applied(model):
+    logits = model(input_ids).logits[:, -1]
 ```
+
+In each measures file the marginal order is original, output, joint. The smaller diagnostic uses output, joint. In `all_histories.npz` the dimensions of `drift` are trajectory, position, case, method and metric. Cases follow the order above, methods are previous, output, joint, and metrics are KL in nats and total variation. The counts array gives trajectory counts in prompt order.
 
 The [launcher](../../../experiments/qwen_rate_edit/launch_exact.py) uses a single paid GPU and can resume completed cases. The first run stopped when the common-pair constraint check detected overshoot. The retry preserved the two completed local bundles, replayed stress and finished the common case with smaller steps. Both jobs have stopped. The original checkpoint and earlier results are unchanged. The [tests](../../../experiments/qwen_rate_edit/test_exact.py) compare the grouped probabilities, gradients and Fisher blocks to direct differentiation and test finite feasibility on a small dense model. All eight numerical tests across both implementations passed. The largest absolute log-probability difference between cached scoring and the end-to-end check on six inputs per case was 0.000052 or less.

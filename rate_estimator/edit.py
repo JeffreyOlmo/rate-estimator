@@ -33,6 +33,11 @@ PACKAGES = {"prefix": "qwen_rate_edit", "classifier": "pb_classifier_edit"}
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="experiment", required=True)
+    from experiments.qwen_rate_edit.ngram_cli import register
+
+    register(
+        sub.add_parser("ngram", help="Fit, import, and check local deterministic edits")
+    )
     for experiment, stages in STAGES.items():
         p = sub.add_parser(experiment)
         p.add_argument("stage", choices=stages)
@@ -42,6 +47,8 @@ def main():
             help="Allow this stage to use paid Modal resources",
         )
     args = parser.parse_args()
+    if args.experiment == "ngram":
+        return args.ngram_action(args)
     if args.stage.startswith(("panel", "launch")) and not args.launch:
         parser.error("This step runs on Modal. Include --launch to start it.")
     if args.stage in ("train", "evaluate"):

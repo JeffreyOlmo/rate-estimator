@@ -17,7 +17,7 @@ NAMES = {64:"qwen-15-w64-continuous", 256:"qwen-w256-continuous"}
 VOLUME = modal.Volume.from_name(os.environ.get("RATE_VOLUME", "rate-estimator-runs"), create_if_missing=False)
 
 
-def make_image(width):
+def make_image(width, data=DATA):
     image = (modal.Image.debian_slim(python_version="3.11")
              .pip_install("torch==2.8.0", "numpy==2.2.6")
              .pip_install("transformers==5.13.1","safetensors==0.8.0"))
@@ -30,7 +30,7 @@ def make_image(width):
         image = image.add_local_file(ROOT / name, "/root/" + name)
     prefix = "/data/" if width == 64 else "/"
     for name in ("config.json", "model.safetensors.index.json", "model.safetensors-00001-of-00001.safetensors"):
-        image = image.add_local_file(DATA/"qwen"/name, prefix+"qwen/"+name)
+        image = image.add_local_file(data/"qwen"/name, prefix+"qwen/"+name)
     if width == 256:
         folder = OUT / "sampled50-permutation-8192"
         image = image.add_local_file(folder / "bank.pt", "/previous/bank.pt")
@@ -40,7 +40,7 @@ def make_image(width):
         prompts = json.loads((Path(__file__).with_name("reference_schedule.json")).read_text())["settings"]["prompts"]
         for pid in prompts:
             name = "posteriorbench-native-4096-v1/"+pid+".pt"
-            image = image.add_local_file(DATA/name, "/data/"+name)
+            image = image.add_local_file(data/name, "/data/"+name)
     return image
 
 
