@@ -19,6 +19,8 @@ def panel():
 
 
 def compare(ids):
+    if len(ids) != 5 or any(not 0 <= i < 248320 for i in ids):
+        raise ValueError("Supply five token IDs between 0 and 248319")
     row = panel().get(tuple(ids))
     if row is None:
         return {"in_common_panel": False}
@@ -27,6 +29,9 @@ def compare(ids):
         count=int(row["count"]),
         denominator=10_000_000,
         observed=float(row["observed"]),
+        archived_gpu_rates={
+            arm: float(row["continued_" + arm]) for arm in ("greedy", "annealed")
+        },
         simultaneous_interval=[float(row[k]) for k in ("lower", "upper")],
     )
 

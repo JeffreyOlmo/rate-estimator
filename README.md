@@ -13,12 +13,13 @@ git clone https://github.com/JeffreyOlmo/rate-estimator.git
 cd rate-estimator
 python -m pip install -e .
 rate-estimator demo
+rate-estimator lookup 15 15 15 15 15
 rate-estimator bounds
 ```
 
 The demo trains a byte language model for eight steps and fits two estimators. One reads training history, the other sees only checkpoint times and visible query tokens. Both score 512 events. The demo writes models, losses and metrics to `runs/demo`. Choose `--out runs/second` to repeat it. The [grid guide](experiments/checkpoint_grid/README.md) covers training on your own text and opening the local dashboard.
 
-The bounds command recomputes simultaneous sampling intervals and checks the likelihood projections for the 394 most frequent outcomes in the Qwen study. It needs neither a model download nor the original corpus.
+The lookup prints the count, observed frequency, sampling interval and both archived forecasts for one sequence. It works with any five IDs in the [comparison table](research/paired_likelihood_bounds/common.csv). The bounds command recomputes simultaneous sampling intervals and checks the likelihood projections for the 394 most frequent outcomes in the Qwen study. It needs neither a model download nor the original corpus.
 
 ## Score a Qwen continuation
 

@@ -55,6 +55,18 @@ def test_public_scoring():
             scorer.log_rates(bad)
 
 
+def test_lookup(monkeypatch, capsys):
+    import json
+
+    monkeypatch.setattr(sys, "argv", ["rate-estimator", "lookup"] + ["15"] * 5)
+    main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["observed"] == 93878 / 10_000_000
+    assert result["archived_gpu_rates"]["greedy"] == pytest.approx(0.008297148)
+    with pytest.raises(ValueError):
+        compare([-1] * 5)
+
+
 def test_bounds():
     assert not compare([123] * 5)["in_common_panel"]
     assert compare([15] * 5)["count"] == 93878

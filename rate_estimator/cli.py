@@ -34,6 +34,10 @@ def main():
             sub.add_argument("tokens", type=int, nargs=5)
             sub.add_argument("--compare", action="store_true")
             sub.add_argument("--device", default="cpu")
+    lookup = cmds.add_parser(
+        "lookup", help="Look up a published rate and both archived forecasts offline"
+    )
+    lookup.add_argument("tokens", type=int, nargs=5)
     setup = cmds.add_parser("assets", help="Prepare pinned Qwen and MATH inputs")
     setup.add_argument("--verify-only", action="store_true")
     cmds.add_parser("bounds", help="Recompute intervals and check both fitted models")
@@ -74,6 +78,12 @@ def main():
             from .bounds import check
 
             print(json.dumps(check(), indent=2))
+        elif args.command == "lookup":
+            from .bounds import compare
+
+            print(
+                json.dumps(dict(tokens=args.tokens, **compare(args.tokens)), indent=2)
+            )
         elif args.command == "score":
             from .bounds import compare
 
