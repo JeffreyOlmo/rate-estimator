@@ -1,0 +1,43 @@
+{
+  "model": "Qwen3.5-0.8B",
+  "shard_hash": "04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696",
+  "task": "Offline Hendrycks MATH level 5",
+  "prompt_ids": [
+    "train-04257",
+    "train-03938"
+  ],
+  "cpu": "streamed FP32 blocks, tied BF16 head, FP32 adapter",
+  "prefix": 1024,
+  "native_steps": 4,
+  "forced_cue_tokens": 5,
+  "answer_choices": 4,
+  "seed": 7616,
+  "rank": 16,
+  "lr": 0.001,
+  "first": {
+    "native_max_logp_error": 0.0,
+    "action_logp_error": 0.0,
+    "native_nll": 0.13215647637844086,
+    "action_nll": 1.2104110717773438
+  },
+  "second": {
+    "native_max_logp_error": 0.0,
+    "action_logp_error": 0.0,
+    "native_nll": 0.5998864769935608,
+    "action_nll": 1.3490626811981201
+  },
+  "update": {
+    "native_ce": 0.13215647637844086,
+    "action_ce": 1.2104110717773438,
+    "grad": 0.5841283202171326,
+    "change_rms": 0.016955671831965446,
+    "record_grad": 1.315857172012329
+  },
+  "training_ce_before": 0.23998193591833117,
+  "training_ce_after": 0.20262059569358826,
+  "second_first_token_tv": 1.1765402632590849e-05,
+  "second_first_token_max_logit_change": 0.22998046875,
+  "max_rss_mib": 914.484375,
+  "seconds": 58.62279070913792,
+  "torch": "2.8.0"
+}

@@ -1,0 +1,22 @@
+V, d, min/mean/max centered row norm 248320 1024 0.05788259441496275 0.06420047193959857 0.07062580158388619
+RMS gain maximum absolute deviation (history) 0.0004913619635605218
+Subject M, c, lower and upper probabilities 2.261001088561249 0.005099469792781569 4.176700482715065e-07 3.8630345889559834e-05
+Subject contrast, minimax multiplier, uniform for five 92.4901032511869 9.617177509601603 1.0591110571536403e-27
+Fixed string uniform lower/upper at five 1.2710617872864748e-32 8.602862543612679e-23
+Estimator correction norm ceiling, max centered logit shift, log normalizer ceiling 6.974620609123539 0.07178042178421731 0.007805031670718325
+Learned estimator worst-case per step, five steps and factor 4.600612192700543 23.003060963502712 9774677632.510376
+Hidden target counts [324, 252, 239, 282, 439]
+Intact input prefixes [324, 27, 14, 17, 30]
+Same local masks as evaluation [112, 4, 3, 4, 4]
+measured constants contrast, upper/lower tail, total 92.4901032511869 0.0024084550772374724 0.021854249790125062 0.024262704867362535
+rounded outward contrast, upper/lower tail, total 92.68438390807181 0.002439420603438528 0.022032026856716274 0.024471447460154803
+Max row RMS multiplier 35.20825481840159
+Normalizer gradient, Lipschitz, five-step equal radius 0.0006257462493126384 0.07125154783319883 1.9456340294041485
+Log-rate / L2 bound for one token 5.216761882860355
+Correction factor relative to initialization 1.4633434068592703
+Fraction of the rate from a set of mass 1e-9, upper bounds
+1 9.268437541036197e-08
+2 8.590321234756407e-06
+3 0.0007955620478914203
+4 0.06872344764906653
+5 0.8724430183783553

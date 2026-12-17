@@ -1,111 +1,65 @@
-"""Recreate the pinned Qwen data layout from PosteriorBench or verify an existing copy."""
+"""Fetch only the public files needed for the selected workflow."""
 
-import argparse
 import json
-import os
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfileobj
 from tempfile import TemporaryDirectory
+from urllib.request import urlopen
 
-import torch
+from experiments.rare_arc.qwen import native
+from experiments.qwen_prefix_math import data
 
-from experiments.interpreter_study.behaviors import BEHAVIORS
-from experiments.posteriorbench_gap.material import DIGESTS, verify_file
-from experiments.posteriorbench_gap.prepare import REVISION
-
-MODEL = "Qwen/Qwen3.5-0.8B"
-DATASET = "Transluce/PosteriorBench"
-
-
-def archive(root, name):
-    if root:
-        return root / name
-    from huggingface_hub import hf_hub_download
-
-    return Path(hf_hub_download(DATASET, name, repo_type="dataset", revision="v1.0.0"))
+REVISION = "2fc06364715b967f1860aea9cf38778875588b17"
+QWEN = f"https://huggingface.co/Qwen/Qwen3.5-0.8B/resolve/{REVISION}"
+RELEASE = "https://github.com/JeffreyOlmo/rate-estimator/releases/download/grid-v0.6.0"
+CHECKPOINTS = json.loads(Path(__file__).with_name("checkpoints.json").read_text())
+DIGESTS = json.loads(native.INPUTS.read_text())
 
 
-def read_prompts(root):
-    import pyarrow.parquet as pq
-
-    prompts = {}
-    tasks = archive(root, "tasks/tasks.parquet")
-    for row in pq.read_table(
-        tasks, columns=["prompt_id", "prompt_token_ids"]
-    ).to_pylist():
-        prompts[row["prompt_id"]] = row["prompt_token_ids"]
-    exclusions = {pid: set() for pid in prompts}
-    evaluation = archive(root, "evaluation/evaluation.parquet")
-    for item in pq.read_table(
-        evaluation, columns=["task_id", "references"]
-    ).to_pylist():
-        pid = item["task_id"].split("/", 1)[0]
-        exclusions[pid].update(r["row"] for r in item["references"])
-    return prompts, exclusions
+def verify(path, expected):
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing {path}. Run the setup command first.")
+    if native.sha(path) != expected:
+        raise ValueError(
+            f"Checksum mismatch for {path}. Move it aside before retrying."
+        )
 
 
-def read_bank(shard, prompt, excluded, count=4096):
-    import pyarrow.parquet as pq
+def fetch(url, dest, expected, verify_only):
+    if dest.exists() or verify_only:
+        verify(dest, expected)
+    else:
+        print("Downloading", dest, flush=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=dest.parent) as tmp:
+            part = Path(tmp) / dest.name
+            with urlopen(url, timeout=120) as src, part.open("xb") as out:
+                copyfileobj(src, out, 2**20)
+            verify(part, expected)
+            part.replace(dest)
+    print("Verified", dest, flush=True)
 
-    names = sorted(BEHAVIORS)
-    rows = []
-    for batch in pq.ParquetFile(shard).iter_batches(
-        batch_size=1024, columns=["row", "token_ids", *names]
-    ):
-        rows.extend(row for row in batch.to_pylist() if row["row"] not in excluded)
-        if len(rows) >= count:
-            break
-    rows = rows[:count]
-    ids = [r["row"] for r in rows]
-    if len(rows) != count or ids != sorted(set(ids)):
-        raise ValueError("Missing or unordered source rows")
-    return dict(
-        prompt=prompt,
-        row_ids=ids,
-        responses=[r["token_ids"] for r in rows],
-        labels=torch.tensor(
-            [[r[name] for name in names] for r in rows], dtype=torch.bool
-        ),
+
+def checkpoint(arm, root, verify_only=False):
+    name = arm + ".safetensors"
+    fetch(f"{RELEASE}/{name}", root / name, CHECKPOINTS[arm]["sha256"], verify_only)
+    fetch(
+        f"{QWEN}/{native.SHARD}",
+        root / "qwen" / native.SHARD,
+        DIGESTS["qwen/" + native.SHARD],
+        verify_only,
     )
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--data", type=Path, default=Path(os.environ.get("RATE_DATA", "data"))
-    )
-    p.add_argument("--archive", type=Path, help="Local PosteriorBench v1.0.0 directory")
-    p.add_argument("--verify-only", action="store_true")
-    args = p.parse_args()
-    expected = json.loads(DIGESTS.read_text())
-    metadata = None
-    for key in sorted(expected):
-        if key.startswith("content/"):
-            continue
-        path = args.data / key
-        if path.exists() or args.verify_only:
-            verify_file(path, key, expected)
-        else:
-            path.parent.mkdir(exist_ok=True, parents=True)
-            with TemporaryDirectory(dir=path.parent) as tmp:
-                target = Path(tmp) / path.name
-                if key.startswith("qwen/"):
-                    from huggingface_hub import hf_hub_download
-
-                    copyfile(
-                        hf_hub_download(MODEL, path.name, revision=REVISION), target
-                    )
-                else:
-                    if metadata is None:
-                        metadata = read_prompts(args.archive)
-                    prompts, excluded = metadata
-                    pid = path.stem
-                    source = archive(args.archive, f"corpus/{pid}/part-00000.parquet")
-                    torch.save(read_bank(source, prompts[pid], excluded[pid]), target)
-                verify_file(target, key, expected)
-                target.replace(path)
-        print("Verified", key, flush=True)
-
-
-if __name__ == "__main__":
-    main()
+def math_assets(verify_only=False):
+    for key, digest in DIGESTS.items():
+        fetch(f"{QWEN}/{Path(key).name}", Path("data") / key, digest, verify_only)
+    for split, digest in data.SHA256.items():
+        url = (
+            f"{data.SOURCE}/resolve/{data.REVISION}/data/{split}-00000-of-00001.parquet"
+        )
+        fetch(url, data.OUT / f"{split}.parquet", digest, verify_only)
+    if not verify_only:
+        data.build(data.OUT, data.TOKENIZER)
+    verify(data.OUT / "problems.jsonl", data.PROBLEMS_SHA)
+    print("Verified", data.OUT / "problems.jsonl")

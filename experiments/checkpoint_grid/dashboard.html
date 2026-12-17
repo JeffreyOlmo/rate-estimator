@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkpoint grid · Training monitor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#162e44;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1240px;padding:30px 28px 70px;margin:auto}header,.flex,.legend,.controls{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+header{border-bottom:1px solid #d7e0e6;padding-bottom:14px}header b{font-size:12px;letter-spacing:1.7px;text-transform:uppercase}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3.6vw,39px);letter-spacing:-1.4px;margin-top:21px;line-height:1.2}h2{font-size:22px;letter-spacing:-.55px}h3{font-size:17px;letter-spacing:-.3px}
+p,small,.sub,.axis{color:#5c6f7f}p{font-size:14px;margin-top:6px}small{font-size:12px}.status{border-radius:20px;background:#d6eee7;color:#066655;padding:5px 12px;font-weight:600;font-size:13px}
+.section{margin-top:30px;margin-bottom:13px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+article{border:1px solid #d9e2e9;border-radius:14px;background:white;padding:19px;box-shadow:0 2px 5px #213b4f04}
+#progress{margin-top:20px}.track{height:8px;background:#dfe7eb;border-radius:8px;overflow:hidden;margin:12px 0}#fill{height:100%;background:#077b71;transition:width .3s}
+#count{font-size:21px;letter-spacing:-.6px}.legend,.controls{justify-content:flex-start;font-size:13px}
+select{font:inherit;color:inherit;border:1px solid #cad6df;border-radius:7px;padding:6px 9px;background:white}
+.teal{color:#007c73}.orange{color:#bd571d}.legend span:before{display:inline-block;content:"";width:18px;border-top:3px solid;vertical-align:middle;margin-right:6px}.legend .orange:before{border-top-style:dashed}
+canvas{width:100%;height:198px;display:block;margin-top:10px}
+.numbers{display:flex;gap:20px;margin:12px 0 0}.numbers b{font-size:21px}b{font-weight:650}
+.numbers div{flex:1}.numbers small{display:block}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+td,th{text-align:right;padding:11px 8px;border-bottom:1px solid #e6ebee}td:first-child,th:first-child{text-align:left}th{font-size:12px;color:#536779}a{color:#066c69;text-decoration:none}
+#notice{margin:12px 0}#cal{margin-top:16px}#cal article{min-width:0}#cal h3{margin-bottom:5px}
+.switch{display:inline-flex;border:1px solid #cad6df;border-radius:8px;background:white;padding:2px}
+.switch button{color:#526577;border:none;background:none;border-radius:6px;font:inherit;font-weight:600;padding:5px 11px;cursor:pointer}
+.switch button[aria-pressed=true]{color:white;background:#175961}
+.switch button:hover:not([aria-pressed=true]){background:#eaf1f2}
+.switch button:focus-visible,summary:focus-visible{outline:2px solid #007c73;outline-offset:2px}
+.calkey{font-size:13px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px}
+.reference:before{content:"";display:inline-block;vertical-align:middle;width:20px;border-top:1px solid #647989;margin-right:6px}
+.calkey label{cursor:pointer}.calkey input{accent-color:#007c73;vertical-align:middle}
+.plot{position:relative}.plot canvas{height:auto;aspect-ratio:1/1;max-height:405px}
+.tip{position:absolute;pointer-events:none;background:#153344;color:white;box-shadow:0 3px 12px #15253525;border-radius:8px;padding:8px 11px;white-space:pre;font:12px/1.55 system-ui;z-index:1}
+.empty{height:148px;display:grid;place-content:center;text-align:center;font-size:14px;color:#607487}
+summary{color:#07685f;cursor:pointer;font-size:13px;width:max-content}details{border-top:1px solid #e6ebee;padding-top:10px;margin-top:8px}
+#cal td,#cal th{font-size:12px;padding:5px 3px}#cal table{margin-top:6px}
+#calibration{scroll-margin:16px}
+@media(max-width:905px){.cards{grid-template-columns:1fr}main{padding:20px 14px}article{padding:16px}canvas{height:225px}}
+</style></head>
+<body><main>
+<header><b>Sequence estimation &nbsp; / &nbsp; Checkpoint grid</b><span class="status" id="status">Loading</span></header>
+<h1>Does training history help?</h1>
+<p id="config"></p>
+<article id="progress"><div class="flex"><b id="count"></b><span id="stage"></span></div>
+<div class="track"><div id="fill"></div></div>
+<div class="flex"><small id="steps"></small><small id="live"></small></div></article>
+<section id="longrun" hidden>
+<div class="flex section"><h2>Qwen next-token prediction</h2><div class="legend"><span class="teal">Training · 32-step mean</span><span class="orange">Held-out Pile</span></div></div>
+<article><div class="numbers" id="lmreadout"></div>
+<canvas id="lmchart" aria-label="Qwen training and held-out cross-entropy"></canvas>
+<small>Subject update · cross-entropy in nats per token · lower is better</small>
+<p id="lmnote"></p></article></section>
+<div class="flex section"><h2>Estimator training loss</h2>
+<div class="controls"><div class="legend"><span class="teal">History</span><span class="orange">Step only</span></div>
+<select id="smooth" aria-label="Loss smoothing"><option value="16">16-update mean</option><option value="1">Raw loss</option><option value="64">64-update mean</option></select>
+<div class="switch" role="group" aria-label="Training curve scale"><button id="linear" aria-pressed="true">Linear</button><button id="loglog" aria-pressed="false">Log–log</button></div></div></div>
+<div id="charts" class="cards"></div>
+<p>Lower is better within each chart. Both models see the same masked queries and times. Only the history model sees the training text, activations and logits. <span id="traceNote"></span> <span id="scaleNote"></span></p>
+<div class="flex section" id="calibration"><h2>Rate calibration · log–log</h2><select id="group" aria-label="Event group"><option value="all">All events</option><option value="always_rare">Always rare</option><option value="became_rare">Became rare</option></select></div>
+<p>Each marker compares mean predicted probability with mean true probability in one predicted decade. Ground truth uses all five conditional probabilities from the final subject model.</p>
+<div class="calkey"><label id="key-history"><input type="checkbox" id="show-history" checked> <b class="teal">● History</b></label><label id="key-step"><input type="checkbox" id="show-step" checked> <b class="orange">◆ Step only</b></label><span class="reference">Perfect calibration</span><span>Shaded band within 2×</span><label><input type="checkbox" id="events" checked> Show individual events</label></div>
+<div id="cal" class="cards"></div>
+<p id="calnote"></p>
+<h2 class="section">Held-out five-byte events</h2>
+<article><p id="notice"></p><div class="scroll"><table><thead><tr><th>Model</th><th>Events</th><th>Median factor</th><th>Within 2×</th><th>Mean |log error|</th></tr></thead><tbody id="scores"></tbody></table></div>
+<p id="note"></p></article>
+</main>
+<script>
+let data=/*DATA*/{};
+const $=id=>document.getElementById(id), labels={ce:'Masked cross-entropy',cumulative:'Change since initialization',local:'One-step change'},
+arms={history:'History',step:'Step only'}, colors={history:'#007c73',step:'#cb6025'};
+function fmt(v){return v===undefined?'—':v===0?'0':Math.abs(v)<0.001||Math.abs(v)>9999?v.toExponential(2):Number(v.toPrecision(4)).toString()}
+let logarithmic=false;
+try{logarithmic=localStorage.getItem('checkpointGridScale')==='log'}catch{}
+function frame(canvas){
+ const {width:w,height:h}=canvas.getBoundingClientRect(), d=window.devicePixelRatio||1;
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ const ctx=canvas.getContext('2d');ctx.scale(d,d);ctx.font='11px -apple-system,system-ui';
+ return {ctx,w,h};
+}
+function gridlines(ctx,xt,yt,X,Y,left,right,top,bottom){
+ ctx.lineWidth=1;ctx.strokeStyle='#e5ebef';ctx.fillStyle='#566d7e';
+ ctx.textAlign='right';
+ for(const [n,label] of yt){
+   const y=Y(n);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
+   ctx.fillText(label,left-7,y+4,left-10);
+ }
+ ctx.textAlign='center';
+ for(const [n,label] of xt){
+   const x=X(n);ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();
+   ctx.fillText(label,x,bottom+17);
+ }
+}
+function line(ctx,s,pts,X,Y){
+ ctx.lineWidth=2;ctx.strokeStyle=colors[s.arm];ctx.setLineDash(s.arm==='step'?[5,3]:[]);
+ ctx.beginPath();
+ for(const [x,y] of pts){
+   if(Number.isFinite(x)&&Number.isFinite(y))ctx.lineTo(X(x),Y(y));
+   else{ctx.stroke();ctx.beginPath()}
+ }
+ ctx.stroke();ctx.setLineDash([]);
+}
+function useLogScale(){return logarithmic}
+function plotLoss(canvas,sets,logarithmic=useLogScale()){
+ const {ctx,w,h}=frame(canvas),left=59,right=w-18,top=10,bottom=h-27;
+ const transform=v=>!logarithmic?v:v>0?Math.log10(v):NaN;
+ const scaled=sets.map(s=>({...s,pts:s.pts.map(([x,y])=>[transform(x),transform(y)])}));
+ const valid=scaled.flatMap(s=>s.pts).filter(p=>p.every(Number.isFinite));
+ if(!valid.length){ctx.fillStyle='#627886';ctx.fillText(sets[0]?.pts.length?'No positive losses':'Waiting for updates',left,h/2);return}
+ let lo=Infinity,hi=-Infinity,end=0;
+ for(const [x,y] of valid){lo=Math.min(lo,y);hi=Math.max(hi,y);end=Math.max(end,x)}
+ const pad=Math.max((hi-lo)*.09,logarithmic ? .02 : Math.abs(hi)*.01,1e-12);
+ lo=logarithmic?lo-pad:Math.max(0,lo-pad);hi+=pad;
+ end=Math.max(end,logarithmic?Math.log10(2):4);
+ const X=x=>left+x/end*(right-left),Y=y=>bottom-(y-lo)/(hi-lo)*(bottom-top);
+ let xt=[];
+ if(logarithmic){
+   const decadeWidth=(right-left)/end;
+   const multiples=decadeWidth>=92?[1,2,5]:decadeWidth>=60?[1,3]:[1];
+   for(let b=1;b<=10**end*1.00001;b*=10)for(const m of multiples){
+     const v=b*m,x=Math.log10(v);
+     if(x<=end+1e-8)xt.push([x,String(v)])
+   }
+ }else for(let i=0;i<=4;i++){const n=Math.round(end*i/4);xt.push([n,String(n)])}
+ const yt=Array.from({length:5},(_,i)=>{const n=lo+(hi-lo)*i/4;return [n,fmt(logarithmic?10**n:n)]});
+ gridlines(ctx,xt,yt,X,Y,left,right,top,bottom);
+ for(const s of scaled){
+   line(ctx,s,s.pts,X,Y);
+   const p=s.pts.at(-1);if(p?.every(Number.isFinite)){ctx.fillStyle=colors[s.arm];ctx.fillRect(X(p[0])-2,Y(p[1])-2,4,4)}
+ }
+}
+// All event coordinates arrive as base-10 logs. Average probabilities, then take logs.
+function logMean(values){
+ const peak=values.reduce((m,v)=>Math.max(m,v),-Infinity);
+ return peak+Math.log10(values.reduce((sum,v)=>sum+10**(v-peak),0)/values.length);
+}
+function calibration(a,metrics,arm,group,threshold){
+ const pts=[], bins=new Map();
+ a.log_true.forEach((truth,i)=>{
+   const peak=a.log_peak[i],pred=a.log_pred[i];
+   if(group==='always_rare'&&peak>=threshold)return;
+   if(group==='became_rare'&&!(truth<threshold&&peak>=threshold))return;
+   const decade=Math.floor(pred);
+   if(!bins.has(decade))bins.set(decade,[]);
+   const pair=[pred,truth];bins.get(decade).push(pair);pts.push(pair);
+ });
+ // Use the evaluator's float64 means directly for unfiltered probe sets.
+ const exact=metrics.calibration_by_predicted_decade;
+ const means=group==='all'&&exact&&Object.values(exact).every(b=>b.mean_true>0&&b.mean_predicted>0)
+   ? Object.entries(exact).map(([k,b])=>[Math.log10(b.mean_predicted),Math.log10(b.mean_true),b.n,+k])
+   : Array.from(bins,([k,pairs])=>[logMean(pairs.map(p=>p[0])),logMean(pairs.map(p=>p[1])),pairs.length,k]);
+ return {arm,pts,means:means.sort((a,b)=>a[0]-b[0])};
+}
+function rate(log){return (10**log).toExponential(3)}
+function plotCalibration(panel,sets){
+ const canvas=panel.querySelector('canvas'),tip=panel.querySelector('.tip');
+ const {ctx,w,h}=frame(canvas),left=50,right=w-20,top=12,bottom=h-39;
+ let low=Infinity,high=-Infinity;
+ for(const s of sets)for(const [x,y] of s.pts){low=Math.min(low,x,y);high=Math.max(high,x,y)}
+ low=Math.floor(low-.1);high=Math.ceil(high+.1);
+ const X=x=>left+(x-low)/(high-low)*(right-left),Y=y=>bottom-(y-low)/(high-low)*(bottom-top);
+ const step=Math.max(1,Math.ceil((high-low)/Math.max(2,Math.floor((right-left)/46))));
+ const ticks=[];for(let i=high;i>=low;i-=step)ticks.push([i,'1e'+i]);
+ const b=Math.log10(2);
+ ctx.fillStyle='#e7f0f2';ctx.beginPath();
+ for(const [x,y] of [[low,low],[low,low+b],[high-b,high],[high,high],[high,high-b],[low+b,low]])ctx.lineTo(X(x),Y(y));
+ ctx.closePath();ctx.fill();
+ gridlines(ctx,ticks,ticks,X,Y,left,right,top,bottom);
+ ctx.textAlign='center';ctx.fillText('Predicted probability',(left+right)/2,h-3);
+ ctx.strokeStyle='#718799';ctx.beginPath();ctx.moveTo(left,bottom);ctx.lineTo(right,top);ctx.stroke();
+ if($('events').checked){
+   ctx.globalAlpha=.2;
+   for(const s of sets){ctx.fillStyle=colors[s.arm];for(const [x,y] of s.pts)ctx.fillRect(X(x)-1,Y(y)-1,2,2)}
+   ctx.globalAlpha=1;
+ }
+ const markers=[];
+ for(const s of sets){
+   line(ctx,s,s.means,X,Y);
+   for(const [x,y,n,bin] of s.means){
+     const px=X(x),py=Y(y);markers.push({px,py,x,y,n,bin,arm:s.arm});
+     ctx.beginPath();ctx.fillStyle=colors[s.arm];ctx.strokeStyle='white';ctx.lineWidth=1.3;
+     if(s.arm==='step'){
+       ctx.moveTo(px,py-6);ctx.lineTo(px+6,py);ctx.lineTo(px,py+6);ctx.lineTo(px-6,py);ctx.closePath();
+       ctx.lineWidth=3.6;ctx.stroke();ctx.strokeStyle=colors[s.arm];ctx.lineWidth=1.9;ctx.stroke();
+     }else{ctx.arc(px,py,4,0,Math.PI*2);ctx.fill();ctx.stroke()}
+   }
+ }
+ canvas.onpointermove=canvas.onpointerdown=ev=>{
+   const {offsetX:x,offsetY:y}=ev;
+   const dist=p=>Math.hypot(p.px-x,p.py-y);
+   const near=markers.filter(p=>dist(p)<=14).sort((a,b)=>dist(a)-dist(b));
+   tip.hidden=!near.length;
+   if(tip.hidden)return;
+   const m=near[0];
+   tip.textContent=near.filter((p,i)=>near.findIndex(q=>q.arm===p.arm)===i).map(p=>
+      arms[p.arm]+' · '+p.n+' events\nPredicted  '+rate(p.x)+'\nTrue          '+rate(p.y)).join('\n\n');
+   tip.style.left=Math.max(0,Math.min(m.px+10,w-tip.offsetWidth))+'px';
+   tip.style.top=(m.py>tip.offsetHeight+8?m.py-tip.offsetHeight-8:m.py+8)+'px';
+ };
+ canvas.onpointerleave=()=>tip.hidden=true;
+}
+function calibrationPanel(mode,sets){
+ const panel=document.createElement('article'),show=sets.some(s=>s.pts.length);
+ let contents='<h3>'+labels[mode]+'</h3>';
+ if(!show)contents+='<div class="empty">'+(sets.length?'No qualifying events':'Waiting for evaluation')+'</div>';
+ else{
+   contents+='<small>True probability ↑</small><div class="plot"><canvas aria-label="Log–log rate calibration for '+labels[mode]+'"></canvas><div class="tip" hidden></div></div>';
+   contents+='<details><summary>Bin details</summary><div class="scroll"><table><thead><tr><th>Model</th><th>Events</th><th>Predicted</th><th>True</th></tr></thead><tbody>';
+   for(const s of sets)for(const [x,y,n] of s.means)contents+='<tr><td style="color:'+colors[s.arm]+'">'+arms[s.arm]+'</td><td>'+n+'</td><td>'+rate(x)+'</td><td>'+rate(y)+'</td></tr>';
+   contents+='</tbody></table></div></details>';
+ }
+ panel.innerHTML=contents;$('cal').append(panel);if(show)plotCalibration(panel,sets);
+}
+function render(){
+ const {config:c,rows:r,metrics:m,events:e}=data,last=r.at(-1),n=last?.update||0,k=Object.keys(m).length,
+ total=c.arms.length*c.objectives.length,done=k===total,windowSize=+$('smooth').value,group=$('group').value;
+ if(c.qwen){
+    document.title='Qwen · Checkpoint grid';
+    document.querySelector('h1').textContent='Qwen3.5-0.8B · '+(c.frozen_head?'Frozen vocabulary head':'SGD vocabulary head');
+    document.querySelector('h2.section').textContent='Held-out five-token events';
+    $('charts').style.gridTemplateColumns='1fr';
+    $('cal').style.gridTemplateColumns='1fr';
+    arms.step='Step + fixed readout';
+    document.querySelector('.legend .orange').textContent=arms.step;
+    document.querySelector('#key-step b').textContent='◆ '+arms.step;
+ }
+ const visible=c.arms.filter(arm=>$('show-'+arm).checked);
+ for(const arm of Object.keys(arms)){
+   $('key-'+arm).hidden=!c.arms.includes(arm);
+   $('show-'+arm).disabled=visible.length===1&&visible[0]===arm;
+ }
+ $('linear').setAttribute('aria-pressed',String(!logarithmic));
+ $('loglog').setAttribute('aria-pressed',String(logarithmic));
+ $('scaleNote').textContent=logarithmic?'Both axes use log scales. Only positive values are shown.':'';
+ $('status').textContent=data.failed?'Run stopped':done?'Complete':n===c.updates?'Evaluating':'Training';
+ $('config').textContent=total+' matched models  ·  '+(c.subject_steps||c.steps)+' subject updates  ·  '+c.rows+' checkpoints per grid  ·  '+c.depth+' layers  ·  width '+c.width;
+ if(c.directional){
+    $('config').textContent='Directional spans  ·  '+$('config').textContent;
+    $('traceNote').textContent='History also reads the visible input span at all '+(c.steps+1)+' subject checkpoints.';
+ }
+ if(c.reconstruct)$('traceNote').textContent='The readout uses the initial query state and an analytic reconstruction of each SGD head.';
+ $('count').textContent=n+' / '+c.updates+' estimator updates';
+ $('stage').textContent=k+' of '+total+' models evaluated';
+ $('fill').style.width=100*n/c.updates+'%';
+ $('steps').textContent=last?.steps.length===c.steps+1 && last.steps.every((t,i)=>t===i)
+   ? 'Full trajectory · initialization through step '+c.steps+' on every update'
+   : 'Latest subject steps   '+(last?.steps.join('  ·  ')||'—');
+ $('charts').replaceChildren();$('scores').replaceChildren();$('cal').replaceChildren();
+ for(const mode of c.objectives){
+    const chart=document.createElement('article'),sets=c.arms.map(arm=>{
+      const key=mode+'_'+arm;let sum=0;
+      return {arm,pts:r.map((v,i)=>{sum+=v[key];if(i>=windowSize)sum-=r[i-windowSize][key];return [v.update,sum/Math.min(i+1,windowSize)]})}
+    });
+    chart.innerHTML='<h3>'+labels[mode]+'</h3><small>'+(mode==='ce'?'Nats per hidden token':'Mean squared log-probability error')+'</small><div class="numbers">'+sets.map(s=>'<div><small>'+arms[s.arm]+'</small><b style="color:'+colors[s.arm]+'">'+fmt(s.pts.at(-1)?.[1])+'</b></div>').join('')+'</div><canvas></canvas><small>Estimator update</small>';
+    $('charts').append(chart);plotLoss(chart.querySelector('canvas'),sets);
+    const dots=[];
+    for(const arm of c.arms){
+       const key=mode+'_'+arm,res=m[key]?.[group],a=e[key],tr=document.createElement('tr');
+       tr.innerHTML='<td>'+labels[mode]+' · <span style="color:'+colors[arm]+'">'+arms[arm]+'</span></td>'+(!res?'<td colspan="4">Pending</td>':!res.n?'<td colspan="4">No qualifying events</td>':'<td>'+res.n+'</td><td>'+fmt(res.median_factor)+'×</td><td>'+(100*res.within_two).toFixed(1)+'%</td><td>'+fmt(res.mean_abs_log_error)+'</td>');
+       $('scores').append(tr);
+       if(a&&visible.includes(arm))dots.push(calibration(a,m[key],arm,group,Math.log10(c.rare_cutoff)));
+    }
+    calibrationPanel(mode,dots);
+ }
+ $('notice').textContent=(done?'Evaluation complete. ':n<c.updates?'Evaluation begins after training. ':'Evaluation runs one model at a time. ')+'The local model sums all '+c.steps+' predicted updates for each test prefix.';
+ $('note').textContent=c.probes+' unseen prefixes × 256 endings. Rare means below '+c.rare_cutoff+' probability. Always rare uses the peak across all checkpoints. Became rare uses the final rate after crossing the threshold.';
+ if(c.qwen){
+    const p=data.progress||{},b=data.baseline||{};
+    $('traceNote').textContent='Both use the initial query state and the reconstructed SGD head. The history arm also reads projected initial query activations.';
+    if(c.frozen_head) $('traceNote').textContent='Both corrections use the same initial query state and frozen pretrained vocabulary matrix. The history arm also receives projected initial query activations.';
+    if(c.random_init){
+       document.querySelector('h1').textContent='Random Qwen · Frozen orthonormal head';
+       document.title='Random Qwen · Checkpoint grid';
+       $('traceNote').textContent='The readout starts with centered orthonormal columns. Only the initial subject supplies query states. Each estimator predicts a 1,024-dimensional hidden correction.';
+       $('config').textContent='Qwen3.5-0.8B · '+$('config').textContent;
+    }
+    if(p.stage && !data.failed && !done){
+       $('status').textContent=p.stage;
+       if(!n){
+         $('count').textContent=p.index+' / '+(c.subject_steps||c.steps)+' Qwen updates';
+         $('fill').style.width=100*p.index/(c.subject_steps||c.steps)+'%';
+       }
+       $('stage').textContent=(p.gpu_gb||0).toFixed(1)+' GB peak GPU allocation';
+    }
+    $('steps').textContent='One fine-tuning history · '+c.rows+' checkpoint rows per update · initialization-only query activations';
+    $('notice').textContent=done?'The bound uses measured hidden-state errors on these probes. It cannot certify new events on its own.':'Rates will be evaluated after training using the pretrained probabilities on the same prefixes.';
+    if(c.random_init&&!done)$('notice').textContent='All arms use the actual random model probabilities as their starting point.';
+    $('note').textContent=c.probes+' unseen prefixes × 256 endings. Each prefix uses the 128 most likely endings at initialization and 128 sampled uniformly from the rest. Rare means below '+c.rare_cutoff+'.';
+    if(c.subject_steps){
+       $('longrun').hidden=false;
+       const rec=data.subject?.records||[],val=data.subject?.validation||p.validation||[];
+       const valid=val.map(x=>[x.step,x.ce]);
+       let sum=0;
+       const training=rec.map((x,i)=>{sum+=x.ce;if(i>=32)sum-=rec[i-32].ce;return [x.step,sum/Math.min(i+1,32)]});
+       $('lmreadout').innerHTML=[['Initial validation',fmt(val[0]?.ce)],['Latest validation',fmt(val.at(-1)?.ce)],['Validation update',val.at(-1)?.step??'—'],['Uniform baseline',fmt(Math.log(248320))]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('');
+       plotLoss($('lmchart'),[{arm:'history',pts:training},{arm:'step',pts:valid}],false);
+       $('lmnote').textContent='Fixed '+c.gain.toFixed(2)+'× logit gain · '+c.subject_tokens.toLocaleString()+' token predictions scheduled · '+c.subject_batch+' Pile windows per update · validation on 128 disjoint windows every 128 updates.';
+       if(data.counts?.unigram) $('lmnote').textContent+=' Full-data comparisons score '+fmt(data.counts.unigram.ce)+' nats for token frequencies and '+fmt(data.counts.bigram.ce)+' for bigrams.';
+       if(c.start_step) $('lmnote').textContent+=' AdamW restarted at update '+c.start_step+'.';
+       $('steps').textContent='Step '+(c.start_step||0)+' and every '+c.checkpoint_stride+'th update · one example per saved training step · '+c.rows+' checkpoint rows';
+       $('note').textContent='16 initial-model or uniform prefixes and 16 Pile prefixes, each with 256 endings. Half of each set uses uniform tail endings. Rare means below '+c.rare_cutoff+' at the saved checkpoints.';
+    }
+    for(const [key,label] of [['pretrained','Pretrained Qwen'],['frozen_body','Fixed readout without correction']]){
+      if(c.frozen_head&&key==="frozen_body")continue;
+      const res=b[key]?.[group]; if(!res)continue;
+      const tr=document.createElement('tr');
+      tr.innerHTML='<td>'+(c.random_init?'Initial random Qwen':label)+'</td>'+(!res.n?'<td colspan="4">No qualifying events</td>':'<td>'+res.n+'</td><td>'+fmt(res.median_factor)+'×</td><td>'+(100*res.within_two).toFixed(1)+'%</td><td>'+fmt(res.mean_abs_log_error)+'</td>');
+      $('scores').append(tr);
+    }
+    if(done){
+      if(c.random_init && b.pretrained?.all?.mean_abs_log_error>0){
+         const init=b.pretrained.all.mean_abs_log_error;
+         const err=m.cumulative_history.all.mean_abs_log_error;
+         const delta=100*(err/init-1);
+         const withinPct=e.cumulative_history.log_true.reduce((n,v,i)=>n+(Math.abs(v-e.cumulative_history.log_pred[i])<=Math.log10(1.01)?1:0),0);
+         $('notice').textContent='History mean absolute log error is '+Math.abs(delta).toFixed(1)+'% '+(delta>0?'higher':'lower')+' than keeping the initial rates. '+(100*withinPct/e.cumulative_history.log_true.length).toFixed(1)+'% of all history estimates fall within a factor of 1.01. '+$('notice').textContent;
+      }
+      const bound=m.cumulative_history.measured_radius_bound;
+      $('notice').textContent+=' Across all probes the history model had a median log bound of '+fmt(bound.median_log_bound)+' nats and '+bound.violations+' violations.';
+    }
+ }
+ if(c.directional&&c.query_activations===false){
+    $('traceNote').textContent='Both models use visible query tokens only. No query activations enter either prediction.';
+    if(c.qwen){
+       document.querySelector('h1').textContent='Qwen · No query activations';
+       document.title='Qwen · No query activations';
+       $('traceNote').textContent+=' Each model predicts the initial distribution and its cumulative change. Training loss sums both log-probability errors.';
+       if(!done)$('notice').textContent='Both estimators will score the same held-out events without a query forward pass through Qwen.';
+       $('steps').textContent='Step '+(c.start_step||0)+' to '+(c.subject_steps||c.steps)+' · '+c.rows+' rows · only the history arm reads training records';
+    }
+ }
+ $('calnote').textContent=k?'Above the diagonal, the model underestimates the rate. Below it, the model overestimates it. Hover over a marker or open Bin details for counts and probabilities.':'Charts will fill in as each model is evaluated.';
+}
+render();
+for(const id of ['linear','loglog'])$(id).onclick=()=>{
+ logarithmic=id==='loglog';
+ try{localStorage.setItem('checkpointGridScale',logarithmic?'log':'linear')}catch{}
+ render();
+};
+for(const id of ['smooth','group','events','show-history','show-step'])$(id).onchange=render;
+window.addEventListener('resize',render);
+const online=location.protocol==='http:'||location.protocol==='https:';
+async function poll(){
+ try{const response=await fetch('/data.json',{cache:'no-store'});if(!response.ok)throw Error();
+ const next=await response.json();
+ if(next.counts?.train_tokens!==data.counts?.train_tokens||next.progress?.elapsed!==data.progress?.elapsed||next.rows.length!==data.rows.length||Object.keys(next.metrics).length!==Object.keys(data.metrics).length||next.failed!==data.failed){
+   data=next; render();
+ }
+ $('live').textContent='Checked '+new Date().toLocaleTimeString()+' · logs flush every 16 updates'}
+ catch{$('live').textContent='Connection interrupted · retrying'}
+ setTimeout(poll,4000)
+}
+if(online)poll();else $('live').textContent='Offline snapshot';
+</script></body></html>

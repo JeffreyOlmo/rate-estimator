@@ -1,0 +1,46 @@
+{
+  "args": {
+    "steps": 128,
+    "rows": 129,
+    "updates": 512,
+    "width": 192,
+    "depth": 4,
+    "arms": [
+      "history",
+      "step"
+    ],
+    "objectives": [
+      "cumulative"
+    ],
+    "rare_cutoff": 1e-18,
+    "probes": 16,
+    "directional": true,
+    "qwen": true,
+    "random_init": true,
+    "frozen_head": true,
+    "seed": 1751,
+    "lr": 0.0003,
+    "initial_query_only": true
+  },
+  "subject": {
+    "vocab": 248320,
+    "draws": 5,
+    "block": 32,
+    "start": 220,
+    "width": 64,
+    "layers": 3,
+    "features": 2689,
+    "lr": 0.005,
+    "frozen_head": true,
+    "random_init": true
+  },
+  "config": {
+    "width": 192,
+    "depth": 4,
+    "heads": 6,
+    "linear_heads": 2,
+    "directional": true
+  },
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "torch": "2.8.0+cu128"
+}

@@ -1,0 +1,9 @@
+{
+  "rows": 248320,
+  "columns": 1024,
+  "max_abs_column_sum": 8.77345271987906e-08,
+  "max_abs_gram_error": 6.030720367533604e-10,
+  "gram_frobenius": 7.38585928884156e-08,
+  "seed": 1754,
+  "sha256": "095bd7e077b57a4aa557323c5a975a02e26ea3d05980df5e709d20fa9a18219f"
+}

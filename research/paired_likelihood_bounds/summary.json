@@ -1,0 +1,251 @@
+{
+  "alpha": 0.05,
+  "n": 10000000,
+  "N": 25981700,
+  "gap": 2.995732273553991,
+  "small_repeated_panel": {
+    "greedy": {
+      "pooled_descriptive_only": {
+        "n": 8192,
+        "log_likelihood": -59529.50668144226,
+        "cutoff": -59532.50241371582,
+        "ce_per_token": 1.453357096714899,
+        "max_log_likelihood": -55972.3654364962,
+        "kl_radius": 0.4345870333520043
+      },
+      "200": {
+        "n": 1024,
+        "log_likelihood": -7553.05194568634,
+        "cutoff": -7556.047677959894,
+        "ce_per_token": 1.4752054581418634,
+        "max_log_likelihood": -7020.16754264437,
+        "kl_radius": 0.5233204446440665
+      },
+      "208": {
+        "n": 1024,
+        "log_likelihood": -7513.165923118591,
+        "cutoff": -7516.161655392145,
+        "ce_per_token": 1.4674152193591,
+        "max_log_likelihood": -7009.618340964509,
+        "kl_radius": 0.49467120549573806
+      },
+      "216": {
+        "n": 1024,
+        "log_likelihood": -7444.152193069458,
+        "cutoff": -7447.147925343012,
+        "ce_per_token": 1.4539359752088785,
+        "max_log_likelihood": -6997.821287861611,
+        "kl_radius": 0.4387955444154299
+      },
+      "224": {
+        "n": 1024,
+        "log_likelihood": -7387.172472953796,
+        "cutoff": -7390.16820522735,
+        "ce_per_token": 1.4428071236237883,
+        "max_log_likelihood": -6987.064773565182,
+        "kl_radius": 0.393655694982586
+      },
+      "232": {
+        "n": 1024,
+        "log_likelihood": -7342.651238441467,
+        "cutoff": -7345.646970715021,
+        "ce_per_token": 1.434111570008099,
+        "max_log_likelihood": -6983.343914061192,
+        "kl_radius": 0.353811578763505
+      },
+      "240": {
+        "n": 1024,
+        "log_likelihood": -7355.71715259552,
+        "cutoff": -7358.712884869074,
+        "ce_per_token": 1.4366635063663125,
+        "max_log_likelihood": -6987.236276051083,
+        "kl_radius": 0.36277012579881873
+      },
+      "248": {
+        "n": 1024,
+        "log_likelihood": -7395.264678955078,
+        "cutoff": -7398.260411228632,
+        "ce_per_token": 1.4443876326084137,
+        "max_log_likelihood": -6992.528781956347,
+        "kl_radius": 0.39622229421121524
+      },
+      "256": {
+        "n": 1024,
+        "log_likelihood": -7538.331076622009,
+        "cutoff": -7541.326808895563,
+        "ce_per_token": 1.4723302884027363,
+        "max_log_likelihood": -6994.584519391901,
+        "kl_radius": 0.5339280170934195
+      }
+    },
+    "annealed": {
+      "pooled_descriptive_only": {
+        "n": 8192,
+        "log_likelihood": -62894.740741729736,
+        "cutoff": -62897.73647400329,
+        "ce_per_token": 1.5355161313898862,
+        "max_log_likelihood": -55972.3654364962,
+        "kl_radius": 0.8453822067269403
+      },
+      "200": {
+        "n": 1024,
+        "log_likelihood": -8038.596828460693,
+        "cutoff": -8041.592560734247,
+        "ce_per_token": 1.570038443058729,
+        "max_log_likelihood": -7020.16754264437,
+        "kl_radius": 0.9974853692283956
+      },
+      "208": {
+        "n": 1024,
+        "log_likelihood": -7953.698192596436,
+        "cutoff": -7956.693924869989,
+        "ce_per_token": 1.5534566782414914,
+        "max_log_likelihood": -7009.618340964509,
+        "kl_radius": 0.9248784999076953
+      },
+      "216": {
+        "n": 1024,
+        "log_likelihood": -7861.381422042847,
+        "cutoff": -7864.3771543164,
+        "ce_per_token": 1.5354260589927435,
+        "max_log_likelihood": -6997.821287861611,
+        "kl_radius": 0.8462459633347548
+      },
+      "224": {
+        "n": 1024,
+        "log_likelihood": -7761.30463886261,
+        "cutoff": -7764.300371136163,
+        "ce_per_token": 1.5158798122778534,
+        "max_log_likelihood": -6987.064773565182,
+        "kl_radius": 0.7590191382529117
+      },
+      "232": {
+        "n": 1024,
+        "log_likelihood": -7712.16038608551,
+        "cutoff": -7715.156118359064,
+        "ce_per_token": 1.5062813254073262,
+        "max_log_likelihood": -6983.343914061192,
+        "kl_radius": 0.7146603557596407
+      },
+      "240": {
+        "n": 1024,
+        "log_likelihood": -7700.084101676941,
+        "cutoff": -7703.0798339504945,
+        "ce_per_token": 1.5039226761087776,
+        "max_log_likelihood": -6987.236276051083,
+        "kl_radius": 0.6990659745111438
+      },
+      "248": {
+        "n": 1024,
+        "log_likelihood": -7823.979678153992,
+        "cutoff": -7826.975410427545,
+        "ce_per_token": 1.5281210308894515,
+        "max_log_likelihood": -6992.528781956347,
+        "kl_radius": 0.8148892856164043
+      },
+      "256": {
+        "n": 1024,
+        "log_likelihood": -8043.535493850708,
+        "cutoff": -8046.531226124262,
+        "ce_per_token": 1.5710030261427164,
+        "max_log_likelihood": -6994.584519391901,
+        "kl_radius": 1.0272917057933206
+      }
+    }
+  },
+  "fits": {
+    "continued_greedy": {
+      "n": 10000000,
+      "log_likelihood": -191812599.36816883,
+      "cutoff": -191812602.3639011,
+      "ce_per_token": 3.8362519873633767,
+      "max_log_likelihood": -133569465.70837171,
+      "kl_radius": 5.824313665552939,
+      "step": 21504,
+      "all_compatible_frame_laws_pass": true,
+      "never_seen_unrestricted_upper": 0.9970451685407957,
+      "included_snapshots": [
+        "continued_greedy"
+      ],
+      "snapshot_disagreement_over_2": 0,
+      "common_snapshot_disagreement_over_2": 0,
+      "common_finite_frame_2x": {
+        "within": 272,
+        "outside": 66,
+        "unresolved": 56
+      }
+    },
+    "continued_annealed": {
+      "n": 10000000,
+      "log_likelihood": -196061521.7130804,
+      "cutoff": -196061524.70881268,
+      "ce_per_token": 3.921230434261608,
+      "max_log_likelihood": -133569465.70837171,
+      "kl_radius": 6.249205900044097,
+      "step": 21248,
+      "all_compatible_frame_laws_pass": true,
+      "never_seen_unrestricted_upper": 0.9980680122813996,
+      "included_snapshots": [
+        "continued_greedy",
+        "continued_annealed",
+        "fit_greedy"
+      ],
+      "snapshot_disagreement_over_2": 2916595,
+      "common_snapshot_disagreement_over_2": 86,
+      "common_finite_frame_2x": {
+        "within": 219,
+        "outside": 116,
+        "unresolved": 59
+      }
+    },
+    "fit_greedy": {
+      "n": 10000000,
+      "log_likelihood": -192082781.59067345,
+      "cutoff": -192082784.58640572,
+      "ce_per_token": 3.841655631813469,
+      "max_log_likelihood": -133569465.70837171,
+      "kl_radius": 5.851331887803401,
+      "step": 16384,
+      "all_compatible_frame_laws_pass": true,
+      "never_seen_unrestricted_upper": 0.9971239339912463,
+      "included_snapshots": [
+        "continued_greedy",
+        "fit_greedy"
+      ],
+      "snapshot_disagreement_over_2": 224080,
+      "common_snapshot_disagreement_over_2": 0,
+      "common_finite_frame_2x": {
+        "within": 264,
+        "outside": 81,
+        "unresolved": 49
+      }
+    },
+    "fit_annealed": {
+      "n": 10000000,
+      "log_likelihood": -196309923.1082039,
+      "cutoff": -196309926.10393617,
+      "ce_per_token": 3.926198462164078,
+      "max_log_likelihood": -133569465.70837171,
+      "kl_radius": 6.2740460395564455,
+      "step": 16384,
+      "all_compatible_frame_laws_pass": true,
+      "never_seen_unrestricted_upper": 0.9981154119810517,
+      "included_snapshots": [
+        "continued_greedy",
+        "continued_annealed",
+        "fit_greedy",
+        "fit_annealed"
+      ],
+      "snapshot_disagreement_over_2": 2946608,
+      "common_snapshot_disagreement_over_2": 85,
+      "common_finite_frame_2x": {
+        "within": 212,
+        "outside": 122,
+        "unresolved": 60
+      }
+    }
+  },
+  "distinct": 4075500,
+  "common": 394,
+  "min_compatible_ll_bound": -143117539.21894762
+}

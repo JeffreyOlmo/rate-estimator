@@ -1,0 +1,51 @@
+{
+  "large": {
+    "pool": 25981700,
+    "n": 10000000,
+    "distinct": 4075500,
+    "singletons": 3292041,
+    "at_least_ten": 86452,
+    "fixed_greedy": {
+      "below_half_finite_pool_lower_bound": 0.9971107839528892,
+      "median_singleton_minimum_underfactor": 809537172478709.1
+    },
+    "fixed_annealed": {
+      "below_half_finite_pool_lower_bound": 0.9929449147343884,
+      "median_singleton_minimum_underfactor": 125067557239.21791
+    }
+  },
+  "small": {
+    "n": 1024,
+    "same_output": 922,
+    "singletons": 363,
+    "previous_same_prompt_only": 309,
+    "previous_other_prompt": 13,
+    "mean_over_500": {
+      "network": {
+        "distinct_within_two": 0.16442149472097412,
+        "tv": 0.5819151382068477,
+        "ce_nats_per_sequence": 7.320280982150638
+      },
+      "same_histogram": {
+        "distinct_within_two": 0.9068936087224152,
+        "tv": 0.0906875,
+        "ce_nats_per_sequence": null
+      },
+      "disjoint_histogram": {
+        "distinct_within_two": 0.2639902456159461,
+        "tv": 0.56035546875,
+        "ce_nats_per_sequence": null
+      },
+      "same_correction": {
+        "distinct_within_two": 0.8697630534062548,
+        "tv": 0.481089177480276,
+        "ce_nats_per_sequence": 6.070547254319899
+      },
+      "disjoint_correction": {
+        "distinct_within_two": 0.2632742080370592,
+        "tv": 0.6578424678254499,
+        "ce_nats_per_sequence": 7.4180583470267365
+      }
+    }
+  }
+}

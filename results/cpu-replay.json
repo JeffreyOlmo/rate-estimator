@@ -1,0 +1,16 @@
+{
+  "greedy": {
+    "n": 394,
+    "max_abs_log_error_vs_archive_cpu": 0.0,
+    "max_abs_log_error_vs_gpu_bf16": 0.09870243072509766,
+    "cpu_within_two": 296,
+    "first_rate": 0.008182461373507977
+  },
+  "annealed": {
+    "n": 394,
+    "max_abs_log_error_vs_archive_cpu": 0.0,
+    "max_abs_log_error_vs_gpu_bf16": 0.12361621856689453,
+    "cpu_within_two": 255,
+    "first_rate": 0.007254805415868759
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "annealed": {
+    "bytes": 80063016,
+    "clock_scale": 8,
+    "model": {
+      "depth": 4,
+      "directional": true,
+      "heads": 6,
+      "linear_heads": 2,
+      "query_activations": false,
+      "width": 192
+    },
+    "sha256": "c1387837e6fc1d605f10d3e264b5e07caf8f52c2b89b460e7d7cc9dd3bb3c6a5",
+    "step": 21248,
+    "tower": {
+      "block": 32,
+      "draws": 5,
+      "features": 2689,
+      "frozen_head": true,
+      "gain": 1.0,
+      "layers": 3,
+      "lr": 1e-05,
+      "random_init": false,
+      "start": 220,
+      "vocab": 248320,
+      "width": 64
+    }
+  },
+  "greedy": {
+    "bytes": 80063016,
+    "clock_scale": 8,
+    "model": {
+      "depth": 4,
+      "directional": true,
+      "heads": 6,
+      "linear_heads": 2,
+      "query_activations": false,
+      "width": 192
+    },
+    "sha256": "d729090bd68b36ca5a648570101fd435924070bb0d5f5f30a3bb2ed4ad7baaa2",
+    "step": 21504,
+    "tower": {
+      "block": 32,
+      "draws": 5,
+      "features": 2689,
+      "frozen_head": true,
+      "gain": 1.0,
+      "layers": 3,
+      "lr": 1e-05,
+      "random_init": false,
+      "start": 220,
+      "vocab": 248320,
+      "width": 64
+    }
+  }
+}

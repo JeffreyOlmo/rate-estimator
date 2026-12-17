@@ -1,0 +1,18 @@
+{
+  "greedy": {
+    "observed": 4075500,
+    "within_two": 0,
+    "best_error_bound_nats": 621.284845935895,
+    "median_error_bound_nats": 58243125.39973412,
+    "median_common_bound_nats": 34352.66835317129,
+    "best_possible_minimax_bound_nats": 313.03701786520054
+  },
+  "annealed": {
+    "observed": 4075500,
+    "within_two": 0,
+    "best_error_bound_nats": 666.4190891030814,
+    "median_error_bound_nats": 62492047.339110956,
+    "median_common_bound_nats": 36858.17577646105,
+    "best_possible_minimax_bound_nats": 335.66750269705443
+  }
+}

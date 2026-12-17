@@ -1,7 +1,7 @@
-# Bidirectional rate estimation
+# Rate estimation
 
-Use the [shared mirror](experiments/posteriorbench_gap/mirror.py) as the main training recipe and [EDITING.md](EDITING.md) for intervention protocols. Use the saved configuration for any historical checkpoint. Keep the masked objective, split identity, safe-prefix activation rule, three training roles and isolated scoring separate from controls that receive additional information.
+Use the checkpoint grid and Qwen prefix/math guides linked from README.md. Keep the byte subject, fixed-head stochastic experiment, pretrained greedy law, and math task separate. Reproduce earlier experiments with the saved configuration, split and precision. Preserve outputs and historical checkpoint import paths. Keep raw banks, private paths, model files, credentials and caches out of Git.
 
-For the ARC reference retain the original eight law lengths, count-weighted vocabulary cross-entropy and 32 greedy steps through EOS. Exclude the adjacent trigger across each entire native path in every split before constructing tables or exposing traces. Keep marker rates for evaluation only. Preserve existing outputs and checkpoint import paths.
+Use sequence_rates/README.md for ARC work. Preserve original law lengths, count-weighted conditional vocabulary CE, three receiver roles, whole-trajectory adjacent-pair filtering across every split before counts or traces, isolated law-only scoring and evaluation-only marker rates. Keep the original Modal launcher and independent random-MLP track intact in the research workspace.
 
-Use the local test commands in README.md. Keep model files, patches, raw banks, credentials and per-run caches out of Git. Separate the results of small controlled subjects, Qwen, and native ARC experiments.
+Run python -m pytest -q and rate-estimator bounds. Only explicit Modal commands should launch GPU jobs.
