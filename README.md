@@ -2,7 +2,7 @@
 
 How often will a language model produce a particular sequence when its input is unknown? This repository trains estimators on records of the model's past updates. A **checkpoint grid** pairs each training step with a masked prediction task. The **Qwen prefix/math pipeline** asks whether those predictions can guide a later update on a new question.
 
-[Checkpoint grid](experiments/checkpoint_grid/README.md) · [Pretrained estimators](https://github.com/JeffreyOlmo/rate-estimator/releases/tag/grid-v0.6.0) · [Math pipeline](experiments/qwen_prefix_math/README.md) · [Formal results](docs/README.md) · [394 measured rates](research/paired_likelihood_bounds/common.csv)
+[Checkpoint grid](experiments/checkpoint_grid/README.md) · [Qwen estimators](experiments/checkpoint_grid/PILE_LARGE.md) · [Math pipeline](experiments/qwen_prefix_math/README.md) · [Formal results](docs/README.md) · [394 measured rates](research/paired_likelihood_bounds/common.csv)
 
 ## Start on CPU
 
@@ -23,21 +23,27 @@ The lookup prints the count, observed frequency, sampling interval and both arch
 
 ## Score a Qwen continuation
 
-```sh
-rate-estimator checkpoint
-rate-estimator score --compare 15 15 15 15 15
-```
-
-The question is how often **five greedy outputs** equal those IDs after a hidden eight-token Pile window. The subject is Qwen3.5-0.8B after 256 fine-tuning updates. The CPU estimate is about **0.818%**. The evaluation sample recorded 93,878 hits in 10 million windows, or **0.939%**. The comparison reports the sampling interval for that frequency. An event outside the 394-row panel returns `in_common_panel: false`. Its count is unknown to the lookup.
-
-The first command verifies an 80 MB [inference export](rate_estimator/checkpoints.json) and the pinned [Qwen shard](experiments/rare_arc/qwen/input_digests.json) of about 1.75 GB. Scoring reads the static token embeddings and pooled training history without running the Qwen transformer. The files stay in `data/`. Repeat the command to reuse verified files, or add `--verify-only` to disallow downloads. Use `--root PATH` on both commands for a different directory.
+The question is how often **five greedy outputs** equal the requested IDs after a hidden eight-token Pile window. The subject is Qwen3.5-0.8B after 256 fine-tuning updates.
 
 ```sh
-rate-estimator checkpoint --arm annealed
-rate-estimator score --arm annealed --compare 13 271 40 599 978
+rate-estimator lookup 15 15 15 15 15
 ```
+
+For this event, the two archived forecasts are **0.830%** and **0.732%**. The evaluation sample recorded 93,878 hits in 10 million windows, or **0.939%**. The comparison includes the simultaneous sampling interval. Outside the 394-row panel, the lookup returns `in_common_panel: false`. This means the published table has no count for that event.
 
 Both fits predict the same greedy law. The annealed fit uses sampled continuations early in the subject's training. [Data, training and checkpoint selection](experiments/checkpoint_grid/PILE_LARGE.md)
+
+<details>
+<summary>Score new token sequences with a local inference export</summary>
+
+Scoring arbitrary sequences requires a separate fitted estimator. The public checkout provides the comparison panel, training code and [exporter](rate_estimator/export.py). The two inference files contain pooled history from the training records and are kept outside the public repository. With a matching local `data/greedy.safetensors` or `data/annealed.safetensors`, run the following.
+
+```sh
+rate-estimator checkpoint --arm greedy
+rate-estimator score --arm greedy --compare 15 15 15 15 15
+```
+
+The checkpoint command checks the local estimator against the [manifest](rate_estimator/checkpoints.json) and downloads the pinned Qwen shard for static embeddings. Use `--verify-only` for an offline check and `--root PATH` on both commands for a different folder.
 
 ```python
 from rate_estimator import load_grid
@@ -45,6 +51,8 @@ from rate_estimator import load_grid
 model = load_grid("greedy")  # Optional device="cuda"
 print(model.log_rates([[15, 15, 15, 15, 15], [13, 271, 40, 599, 978]]).exp())
 ```
+
+</details>
 
 ## How accurate are the estimates?
 

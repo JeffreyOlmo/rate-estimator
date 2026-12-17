@@ -1,6 +1,6 @@
 # Random Qwen with a fixed, centered orthonormal vocabulary head
 
-This historical experiment supplies the constants for [finite supervision](../../docs/qwen_grid_bounds.md). It uses query activations at initialization. The [released greedy and annealed estimators](PILE_LARGE.md) use a separate pretrained subject and omit query activations entirely.
+This historical experiment supplies the constants for [finite supervision](../../docs/qwen_grid_bounds.md). It uses query activations at initialization. The [greedy and annealed estimators](PILE_LARGE.md) use a separate pretrained subject and omit query activations entirely.
 
 This experiment uses one trajectory. Each of 512 estimator updates contains 129 checkpoint rows, with a fresh five-token query and two contiguous visible spans per row, subject to at least one answer remaining hidden. Both shifted copies of a scored answer must be hidden. The directional streams share one four-layer, width-192 stack with six heads, two of them signed linear heads. The first checkpoint has no incoming training record. There are 5,386 positions per grid.
 

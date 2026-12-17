@@ -22,7 +22,7 @@ def main():
     )
     grid.set_defaults(command="train")
     for name, help_text in (
-        ("checkpoint", "Fetch a pretrained estimator and Qwen vocabulary"),
+        ("checkpoint", "Verify a local estimator and fetch its Qwen vocabulary"),
         ("score", "Score a five-token output under hidden Pile contexts"),
     ):
         sub = cmds.add_parser(name, help=help_text)

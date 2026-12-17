@@ -339,7 +339,7 @@ For example, take two equally probable contexts with projected sums $v$ and $-v$
 
 ### Reproducibility and precision
 
-The [constant check](../research/qwen_grid_bounds.py) uses the verified frozen frame, the pre-update records, the saved history-arm readout and the original mask generator. It reads no held-out subject labels. The [recorded output](../results/qwen-bounds.txt) is included. A full rerun requires the original history, readout and frame archives under `artifacts/` and Torch 2.8.0. The public inference exports belong to a different experiment.
+The [constant check](../research/qwen_grid_bounds.py) uses the verified frozen frame, the pre-update records, the saved history-arm readout and the original mask generator. It reads no held-out subject labels. The [recorded output](../results/qwen-bounds.txt) is included. A full rerun requires the original history, readout and frame archives under `artifacts/` and Torch 2.8.0. The step-256 inference exports belong to a different experiment.
 
     python -m research.qwen_grid_bounds
 

@@ -1,10 +1,10 @@
 # Five greedy Qwen tokens under hidden Pile prompts
 
-[Score with the released weights](../../README.md#score-a-qwen-continuation) · [Input manifest](../../results/pile-inputs.json) · [Selected snapshots and metrics](../../results/continued.json) · [Likelihood and sampling intervals](../../research/paired_likelihood_bounds/README.md)
+[Look up archived forecasts](../../README.md#score-a-qwen-continuation) · [Input manifest](../../results/pile-inputs.json) · [Selected snapshots and metrics](../../results/continued.json) · [Likelihood and sampling intervals](../../research/paired_likelihood_bounds/README.md)
 
 The estimator sees checkpoint time and previously revealed output tokens. Every training record pools 32 positions into four attention slots. Each query reads the pooled history without changing it. Both shifted views hide the target and suffix. [Model and forward scoring](greedy_fit.py) · [Training and evaluation](large_fit.py)
 
-The public inference files contain fitted parameters and the fixed attention keys and values computed from training records. Qwen supplies static token embeddings. No subject forward pass runs during scoring. The archive layout below documents the original training inputs. Raw prompts, trajectory shards and the subject checkpoints are external to this release.
+The local inference files contain fitted parameters and the fixed attention keys and values computed from training records. Qwen supplies static token embeddings. No subject forward pass runs during scoring. The archive layout below documents the original training inputs. Raw prompts, trajectory shards and the subject checkpoints are external to this release.
 
 ## Sampling
 

@@ -11,7 +11,6 @@ from experiments.qwen_prefix_math import data
 
 REVISION = "2fc06364715b967f1860aea9cf38778875588b17"
 QWEN = f"https://huggingface.co/Qwen/Qwen3.5-0.8B/resolve/{REVISION}"
-RELEASE = "https://github.com/JeffreyOlmo/rate-estimator/releases/download/grid-v0.6.0"
 CHECKPOINTS = json.loads(Path(__file__).with_name("checkpoints.json").read_text())
 DIGESTS = json.loads(native.INPUTS.read_text())
 
@@ -42,7 +41,12 @@ def fetch(url, dest, expected, verify_only):
 
 def checkpoint(arm, root, verify_only=False):
     name = arm + ".safetensors"
-    fetch(f"{RELEASE}/{name}", root / name, CHECKPOINTS[arm]["sha256"], verify_only)
+    if not (root / name).is_file():
+        raise FileNotFoundError(
+            f"Local estimator required at {root/name}. Use rate-estimator lookup for public forecasts."
+        )
+    verify(root / name, CHECKPOINTS[arm]["sha256"])
+    print("Verified", root / name, flush=True)
     fetch(
         f"{QWEN}/{native.SHARD}",
         root / "qwen" / native.SHARD,
